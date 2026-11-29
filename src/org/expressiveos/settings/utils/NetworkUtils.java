@@ -27,6 +27,8 @@ public final class NetworkUtils {
 
     private static final int CONNECT_TIMEOUT_MS = 8000;
     private static final int READ_TIMEOUT_MS    = 8000;
+    private static final int MAX_RESPONSE_BYTES = 10 * 1024 * 1024; // 10 MiB
+    private static final int MAX_BITMAP_DIM     = 1024;
 
     private NetworkUtils() {}
 
@@ -138,12 +140,21 @@ public final class NetworkUtils {
             if (status != HttpURLConnection.HTTP_OK) return null;
 
             try (InputStream in = conn.getInputStream()) {
-                byte[] bytes = readBytes(in);
+                byte[] bytes = readBytes(in, MAX_RESPONSE_BYTES);
+                BitmapFactory.Options bounds = new BitmapFactory.Options();
+                bounds.inJustDecodeBounds = true;
+                BitmapFactory.decodeByteArray(bytes, 0, bytes.length, bounds);
+                int sampleSize = 1;
+                int maxDim = Math.max(bounds.outWidth, bounds.outHeight);
+                while (maxDim > 0 && (maxDim / (sampleSize * 2)) >= MAX_BITMAP_DIM) {
+                    sampleSize *= 2;
+                }
                 BitmapFactory.Options opts = new BitmapFactory.Options();
+                opts.inSampleSize = sampleSize;
                 opts.inPreferredConfig = Bitmap.Config.ARGB_8888;
                 return BitmapFactory.decodeByteArray(bytes, 0, bytes.length, opts);
             }
-        } catch (Exception e) {
+        } catch (Throwable e) {
             return null;
         } finally {
             if (conn != null) conn.disconnect();
@@ -187,11 +198,24 @@ public final class NetworkUtils {
      * Does NOT close the stream — callers should use try-with-resources.
      */
     public static byte[] readBytes(InputStream in) throws IOException {
+        return readBytes(in, MAX_RESPONSE_BYTES);
+    }
+
+    /**
+     * Reads up to {@code maxBytes} from {@code in} into a byte array.
+     * Throws {@link IOException} if the stream exceeds {@code maxBytes}.
+     */
+    public static byte[] readBytes(InputStream in, int maxBytes) throws IOException {
         try (BufferedInputStream bis = new BufferedInputStream(in);
              ByteArrayOutputStream bos = new ByteArrayOutputStream()) {
             byte[] buffer = new byte[4096];
             int read;
+            int total = 0;
             while ((read = bis.read(buffer)) != -1) {
+                total += read;
+                if (total > maxBytes) {
+                    throw new IOException("Response exceeds " + maxBytes + " byte limit");
+                }
                 bos.write(buffer, 0, read);
             }
             return bos.toByteArray();

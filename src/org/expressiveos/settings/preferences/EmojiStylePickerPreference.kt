@@ -26,7 +26,8 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.remember
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.produceState
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontFamily
@@ -39,7 +40,10 @@ import androidx.preference.PreferenceManager
 import com.android.internal.util.expressiveos.SystemRestartUtils
 import com.android.settings.R
 import com.android.settingslib.development.SystemPropPoker
+import com.android.settingslib.spa.framework.theme.settingsCardBackground
+import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 import org.expressiveos.settings.fragments.miscellaneous.ExpressiveCorners
 import org.expressiveos.settings.fragments.miscellaneous.ExpressiveDialog
 import org.expressiveos.settings.fragments.miscellaneous.ExpressiveFilledButton
@@ -50,6 +54,7 @@ import org.expressiveos.settings.fragments.miscellaneous.expressiveVerticalScrol
 import org.expressiveos.settings.fragments.themes.fonts.ExternalEmojiInstaller
 import org.expressiveos.settings.fragments.themes.fonts.ExternalFontInstaller
 import java.io.File
+import java.util.concurrent.ConcurrentHashMap
 
 /**
  * Emoji style picker: the bundled styles from persist.sys.ax_emoji_style, plus a user-picked
@@ -72,7 +77,7 @@ class EmojiStylePickerPreference @JvmOverloads constructor(
         context.resources.getStringArray(R.array.emoji_style_values)
 
     private var emojiPickerLauncher: ActivityResultLauncher<Array<String>>? = null
-    private val previewFamilies = HashMap<String, FontFamily?>()
+    private val previewFamilies = ConcurrentHashMap<String, Any>()
 
     override fun onAttachedToHierarchy(preferenceManager: PreferenceManager) {
         super.onAttachedToHierarchy(preferenceManager)
@@ -82,7 +87,7 @@ class EmojiStylePickerPreference @JvmOverloads constructor(
             mainHandler.post { updateSummary() }
         }, "EmojiRepair").start()
 
-        val activity = context as? FragmentActivity ?: return
+        val activity = context.findFragmentActivity() ?: return
         emojiPickerLauncher = activity.activityResultRegistry.register(
             "emoji_picker_${key}",
             ActivityResultContracts.OpenDocument()
@@ -92,6 +97,7 @@ class EmojiStylePickerPreference @JvmOverloads constructor(
     }
 
     override fun onDetached() {
+        mainHandler.removeCallbacksAndMessages(null)
         dialog?.dismiss()
         dialog = null
         emojiPickerLauncher?.unregister()
@@ -147,11 +153,17 @@ class EmojiStylePickerPreference @JvmOverloads constructor(
         }
     }
 
-    /** Five sample emoji drawn in the style's own font, loaded when its row scrolls into view. */
+    /** Five sample emoji drawn in the style's own font, loaded off the main thread. */
     private fun previewTrailing(file: File?): (@Composable () -> Unit)? {
         if (file == null) return null
         return {
-            val family = remember(file) { previewFamily(file) }
+            val cached = previewFamilies[file.path]
+            val initial = cached as? FontFamily
+            val family by produceState<FontFamily?>(initialValue = initial, key1 = file.path) {
+                if (cached == null) {
+                    value = withContext(Dispatchers.IO) { loadPreviewFamily(file) }
+                }
+            }
             if (family != null) {
                 Text(
                     text = PREVIEW_EMOJI,
@@ -164,9 +176,16 @@ class EmojiStylePickerPreference @JvmOverloads constructor(
         }
     }
 
-    private fun previewFamily(file: File): FontFamily? = previewFamilies.getOrPut(file.path) {
-        if (!file.canRead()) return@getOrPut null
-        runCatching { Typeface.Builder(file).build()?.let { FontFamily(it) } }.getOrNull()
+    private fun loadPreviewFamily(file: File): FontFamily? {
+        val existing = previewFamilies[file.path]
+        if (existing != null) return existing as? FontFamily
+        val loaded = if (!file.canRead()) {
+            null
+        } else {
+            runCatching { Typeface.Builder(file).build()?.let { FontFamily(it) } }.getOrNull()
+        }
+        previewFamilies[file.path] = loaded ?: NULL_FAMILY_SENTINEL
+        return loaded
     }
 
     private fun applyStyle(ctx: Context, value: String, hadCustom: Boolean) {
@@ -247,7 +266,7 @@ class EmojiStylePickerPreference @JvmOverloads constructor(
                     ) {
                         Surface(
                             shape = ExpressiveCorners.single,
-                            color = MaterialTheme.colorScheme.surfaceBright,
+                            color = MaterialTheme.colorScheme.settingsCardBackground,
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
@@ -310,6 +329,7 @@ class EmojiStylePickerPreference @JvmOverloads constructor(
     }
 
     companion object {
+        private val NULL_FAMILY_SENTINEL = Any()
         private const val DEFAULT_STYLE = "android"
 
         // Grinning face, heart eyes, party popper, red heart, thumbs up.

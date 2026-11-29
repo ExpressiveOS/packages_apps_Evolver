@@ -34,8 +34,8 @@ import androidx.compose.animation.core.animateDpAsState
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.Orientation
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.layout.*
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
@@ -61,6 +61,8 @@ import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
@@ -155,7 +157,7 @@ fun ClockColorPickerDialog(
                     val wm = WallpaperManager.getInstance(context)
                     val drawable = wm.drawable
                     if (drawable is BitmapDrawable) scaleBitmap(drawable.bitmap) else null
-                } catch (_: Exception) { null }
+                } catch (_: Throwable) { null }
             }
             wallpaperBitmap = bmp
             bmp?.let { wallpaperController.setPaletteImageBitmap(it.asImageBitmap()) }
@@ -207,7 +209,7 @@ fun ClockColorPickerDialog(
                         color = MaterialTheme.colorScheme.secondaryContainer,
                         contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                         modifier = Modifier
-                            .height(40.dp)
+                            .heightIn(min = 48.dp)
                             .insetFocusRing(CircleShape),
                     ) {
                         Row(
@@ -242,7 +244,7 @@ fun ClockColorPickerDialog(
                             contentColor = MaterialTheme.colorScheme.onSurfaceVariant,
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                             modifier = Modifier
-                                .size(40.dp)
+                                .size(48.dp)
                                 .insetFocusRing(CircleShape),
                         ) {
                             Box(contentAlignment = Alignment.Center) {
@@ -291,7 +293,7 @@ fun ClockColorPickerDialog(
                                 },
                                 modifier = Modifier
                                     .weight(1f)
-                                    .heightIn(min = 38.dp)
+                                    .heightIn(min = 48.dp)
                                     .insetFocusRing(CircleShape),
                             ) {
                                 Box(
@@ -393,6 +395,7 @@ private fun PresetTab(selected: Color, onSelect: (Color) -> Unit) {
                 )
                 val shape = RoundedCornerShape(cornerRadius)
                 val checkColor = if (color.luminance() > 0.55f) Color(0xFF1B1B1F) else Color.White
+                val hexLabel = String.format("#%06X", color.toArgb() and 0xFFFFFF)
                 Box(
                     modifier = Modifier
                         .size(52.dp)
@@ -405,10 +408,15 @@ private fun PresetTab(selected: Color, onSelect: (Color) -> Unit) {
                                     else MaterialTheme.colorScheme.outlineVariant,
                             shape = shape
                         )
-                        .clickable(role = Role.RadioButton) {
-                            view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
-                            onSelect(color)
-                        },
+                        .semantics { contentDescription = hexLabel }
+                        .selectable(
+                            selected = isSelected,
+                            role = Role.RadioButton,
+                            onClick = {
+                                view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
+                                onSelect(color)
+                            }
+                        ),
                     contentAlignment = Alignment.Center
                 ) {
                     if (isSelected) {
@@ -542,10 +550,29 @@ private fun scaleBitmap(src: Bitmap, maxSize: Int = 800): Bitmap {
     else src
 }
 
-private fun loadAndScaleBitmap(context: android.content.Context, uri: Uri): Bitmap? {
+private fun loadAndScaleBitmap(
+    context: android.content.Context,
+    uri: Uri,
+    maxSize: Int = 800,
+): Bitmap? {
     return try {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
         context.contentResolver.openInputStream(uri)?.use { stream ->
-            scaleBitmap(BitmapFactory.decodeStream(stream) ?: return null)
+            BitmapFactory.decodeStream(stream, null, bounds)
+        } ?: return null
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        var sampleSize = 1
+        while (maxOf(bounds.outWidth, bounds.outHeight) / (sampleSize * 2) >= maxSize) {
+            sampleSize *= 2
         }
-    } catch (_: Exception) { null }
+        val opts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+        val decoded = context.contentResolver.openInputStream(uri)?.use { stream ->
+            BitmapFactory.decodeStream(stream, null, opts)
+        } ?: return null
+        val scaled = scaleBitmap(decoded, maxSize)
+        if (scaled !== decoded) decoded.recycle()
+        scaled
+    } catch (_: Throwable) {
+        null
+    }
 }

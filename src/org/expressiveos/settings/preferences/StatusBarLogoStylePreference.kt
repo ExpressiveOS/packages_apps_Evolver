@@ -64,7 +64,7 @@ class StatusBarLogoStylePreference @JvmOverloads constructor(
         super.onAttachedToHierarchy(preferenceManager)
         updateSummary()
 
-        val activity = context as? FragmentActivity ?: return
+        val activity = context.findFragmentActivity() ?: return
         logoPickerLauncher = activity.activityResultRegistry.register(
             "logo_picker_${key}",
             ActivityResultContracts.StartActivityForResult()
@@ -142,8 +142,9 @@ class StatusBarLogoStylePreference @JvmOverloads constructor(
 
     private fun launchLogoPicker() {
         try {
-            val intent = Intent(Intent.ACTION_PICK, MediaStore.Images.Media.EXTERNAL_CONTENT_URI)
-            intent.type = "image/*"
+            val intent = Intent(Intent.ACTION_PICK).apply {
+                setDataAndType(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, "image/*")
+            }
             logoPickerLauncher?.launch(intent)
         } catch (_: Exception) {
             Toast.makeText(context, R.string.quick_settings_header_needs_gallery, Toast.LENGTH_LONG)

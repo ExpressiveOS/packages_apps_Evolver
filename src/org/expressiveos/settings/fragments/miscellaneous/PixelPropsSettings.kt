@@ -184,6 +184,7 @@ private fun PixelPropsContent(context: android.content.Context) {
     var showSystemApps by remember { mutableStateOf(false) }
     var isLoading by remember { mutableStateOf(true) }
     val allApps = remember { mutableStateListOf<AppListEntry>() }
+    var preservedTargets by remember { mutableStateOf<Set<String>>(emptySet()) }
 
     fun readTargetsSet(): Set<String> {
         val raw = Settings.Secure.getString(context.contentResolver, PP_TARGETS_KEY)
@@ -239,14 +240,18 @@ private fun PixelPropsContent(context: android.content.Context) {
                     )
                 }
 
-            // Prune stale package names
+            // Prune stale package names while preserving uninstalled defaults
             val installedPkgs = installed.map { it.packageName }.toSet()
-            val pruned = targetsSet.filter { it in installedPkgs }.toSet()
-            if (pruned.size < targetsSet.size) writeTargetsSet(pruned)
+            val kept = targetsSet.filter {
+                it in installedPkgs || it in PixelDeviceRepository.DEFAULT_PP_TARGETS
+            }.toSet()
+            if (kept.size < targetsSet.size) writeTargetsSet(kept)
+            val hiddenPreserved = kept - installedPkgs
 
             withContext(Dispatchers.Main) {
                 allApps.clear()
                 allApps.addAll(installed)
+                preservedTargets = hiddenPreserved
                 isLoading = false
             }
         }
@@ -290,9 +295,9 @@ private fun PixelPropsContent(context: android.content.Context) {
                     globalEnabled = checked
                     Settings.Secure.putInt(
                         context.contentResolver, PP_ENABLED_KEY, if (checked) 1 else 0)
+                    val toKill = allApps.filter { it.isSelected }.map { it.packageName }.toSet()
                     scope.launch(Dispatchers.IO) {
-                        killPackages(activityManager, allApps.filter { it.isSelected }
-                            .map { it.packageName }.toSet())
+                        killPackages(activityManager, toKill)
                     }
                 },
             ) {
@@ -366,12 +371,10 @@ private fun PixelPropsContent(context: android.content.Context) {
                                                         profile.codename,
                                                     )
                                                     showModelDropdown = false
+                                                    val toKill = allApps.filter { it.isSelected }
+                                                        .map { it.packageName }.toSet()
                                                     scope.launch(Dispatchers.IO) {
-                                                        killPackages(
-                                                            activityManager,
-                                                            allApps.filter { it.isSelected }
-                                                                .map { it.packageName }.toSet(),
-                                                        )
+                                                        killPackages(activityManager, toKill)
                                                     }
                                                 },
                                             )
@@ -401,10 +404,10 @@ private fun PixelPropsContent(context: android.content.Context) {
                                 if (i >= 0 && !allApps[i].isSelected)
                                     allApps[i] = allApps[i].copy(isSelected = true)
                             }
+                            val snapshot = allApps.filter { it.isSelected }
+                                .map { it.packageName }.toSet() + preservedTargets
                             scope.launch(Dispatchers.IO) {
-                                val current = allApps.filter { it.isSelected }
-                                    .map { it.packageName }.toSet()
-                                writeTargetsSet(current)
+                                writeTargetsSet(snapshot)
                             }
                         },
                         onReset = {
@@ -413,6 +416,8 @@ private fun PixelPropsContent(context: android.content.Context) {
                                     isSelected = allApps[i].packageName in PixelDeviceRepository.DEFAULT_PP_TARGETS,
                                 )
                             }
+                            val shownPkgs = allApps.map { it.packageName }.toSet()
+                            preservedTargets = PixelDeviceRepository.DEFAULT_PP_TARGETS - shownPkgs
                             scope.launch(Dispatchers.IO) {
                                 Settings.Secure.putString(
                                     context.contentResolver,
@@ -477,7 +482,7 @@ private fun PixelPropsContent(context: android.content.Context) {
                                         if (index < 0) return@AppPickerItem
                                         allApps[index] = allApps[index].copy(isSelected = nowTargeted)
                                         val snapshot = allApps.filter { it.isSelected }
-                                            .map { it.packageName }.toSet()
+                                            .map { it.packageName }.toSet() + preservedTargets
                                         scope.launch(Dispatchers.IO) {
                                             writeTargetsSet(snapshot)
                                             stopPackage(activityManager, app.packageName)

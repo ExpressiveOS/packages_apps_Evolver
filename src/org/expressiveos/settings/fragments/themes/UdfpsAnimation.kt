@@ -108,11 +108,12 @@ class UdfpsAnimation : SettingsPreferenceFragment() {
     override fun getMetricsCategory(): Int = MetricsEvent.EXPRESSIVE_STUDIO
 
     private fun getDrawableByName(drawableName: String): Drawable? {
+        val ctx = context ?: return null
         val res = udfpsRes ?: return null
         val id = res.getIdentifier(drawableName, "drawable", udfpsPkg)
         if (id == 0) return null
         return try {
-            res.getDrawable(id, requireContext().theme)
+            res.getDrawable(id, ctx.theme)
         } catch (_: Resources.NotFoundException) {
             null
         }
@@ -194,13 +195,19 @@ class UdfpsAnimation : SettingsPreferenceFragment() {
             holder.itemView.isActivated = (position == selectedPos)
 
             holder.itemView.setOnClickListener {
+                val adapterPos = holder.bindingAdapterPosition
+                if (adapterPos == RecyclerView.NO_POSITION) return@setOnClickListener
+                val clickedItem = getItem(adapterPos)
                 val old = selectedPos
-                selectedPos = position
-                if (old != -1) notifyItemChanged(old)
-                notifyItemChanged(selectedPos)
+                selectedPos = adapterPos
+                if (old != -1 && old != selectedPos) {
+                    notifyItemChanged(old)
+                }
+                holder.itemView.isActivated = true
 
                 if (ValueAnimator.areAnimatorsEnabled()) {
-                    val bg = drawableLoader(item.animDrawableName)
+                    (holder.image.background as? AnimationDrawable)?.stop()
+                    val bg = drawableLoader(clickedItem.animDrawableName)
                     holder.image.background = bg
                     (bg as? AnimationDrawable)?.let { ad ->
                         ad.isOneShot = true
@@ -212,10 +219,15 @@ class UdfpsAnimation : SettingsPreferenceFragment() {
                 Settings.System.putIntForUser(
                     contentResolver,
                     Settings.System.UDFPS_ANIM_STYLE,
-                    position,
+                    adapterPos,
                     UserHandle.USER_CURRENT
                 )
             }
+        }
+
+        override fun onViewDetachedFromWindow(holder: VH) {
+            (holder.image.background as? AnimationDrawable)?.stop()
+            super.onViewDetachedFromWindow(holder)
         }
 
         override fun onViewRecycled(holder: VH) {

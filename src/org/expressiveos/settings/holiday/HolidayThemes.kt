@@ -23,7 +23,6 @@ import java.time.LocalDate
 import java.time.ZoneId
 import java.util.concurrent.Executors
 import java.util.concurrent.RejectedExecutionException
-import java.util.concurrent.TimeUnit
 
 /** What a holiday theme changes. Each part can be switched off on its own. */
 enum class HolidayPart {
@@ -81,9 +80,6 @@ object HolidayThemes {
     private const val KEY_APPLIED = "applied"
     private const val KEY_APPLIED_PARTS = "applied_parts"
     private const val KEY_NOTIFIED = "notified"
-
-    /** How long a theme change waits while the screen is on, before it looks again. */
-    private val SCREEN_ON_DELAY_MS = TimeUnit.MINUTES.toMillis(15)
 
     /**
      * The boot animation first, so SystemUI already takes the holiday's colors for it when the
@@ -278,6 +274,19 @@ object HolidayThemes {
             val prefs = prefs(context) ?: return
             // A work profile shares its parent's screen, and the parent shows the theme
             if (context.getSystemService(UserManager::class.java)?.isProfile == true) return
+            val isAutoBefore = prefs.getBoolean(KEY_AUTO, false)
+            val hasTrialBefore = trial(prefs) != null
+            val hasAppliedBefore = applied(prefs) != null || appliedParts(prefs).isNotEmpty()
+            if (!isAutoBefore && !hasTrialBefore && !hasAppliedBefore) {
+                try {
+                    HolidayNotifications.cancel(context)
+                } catch (e: Exception) {
+                    Log.w(TAG, "Couldn't cancel the holiday theme notification", e)
+                }
+                cancelAlarm(context)
+                unregisterScreenOffReceiver(context)
+                return
+            }
             val today = LocalDate.now()
             val plan = try {
                 planFor(context, prefs, today)
@@ -297,10 +306,17 @@ object HolidayThemes {
                 Log.w(TAG, "Couldn't update the holiday theme notification", e)
             }
             try {
-                // What didn't go on or come off is tried again the next day, and while the lock
-                // screen clock is on its tone is looked at again: the lock wallpaper can change
-                val retry = pending(context, prefs, plan) || HolidayPart.LOCK_CLOCK in applied
-                schedule(context, today, retry)
+                val isAuto = prefs.getBoolean(KEY_AUTO, false)
+                val hasTrial = trial(prefs) != null
+                val hasApplied = applied(prefs) != null || appliedParts(prefs).isNotEmpty()
+                val retry = pending(context, prefs, plan)
+                if (!isAuto && !hasTrial && !hasApplied) {
+                    cancelAlarm(context)
+                } else if (isAuto || retry) {
+                    schedule(context, today, retry)
+                } else {
+                    cancelAlarm(context)
+                }
             } catch (e: Exception) {
                 Log.w(TAG, "Couldn't schedule the next holiday theme change", e)
             }
@@ -329,7 +345,11 @@ object HolidayThemes {
         synchronized(screenOffReceiver) {
             if (!screenOffReceiverRegistered) {
                 try {
-                    app.registerReceiver(screenOffReceiver, IntentFilter(Intent.ACTION_SCREEN_OFF))
+                    app.registerReceiver(
+                        screenOffReceiver,
+                        IntentFilter(Intent.ACTION_SCREEN_OFF),
+                        Context.RECEIVER_NOT_EXPORTED,
+                    )
                     screenOffReceiverRegistered = true
                 } catch (e: Exception) {
                     Log.w(TAG, "Couldn't register screen off receiver", e)
@@ -362,12 +382,20 @@ object HolidayThemes {
 
     internal fun onAlarm(context: Context, onDone: (() -> Unit)?) {
         runAsync(context, onDone) { app ->
+            val prefs = prefs(app)
+            if (prefs == null) return@runAsync
+            val isAuto = prefs.getBoolean(KEY_AUTO, false)
+            val hasTrial = trial(prefs) != null
+            val hasApplied = applied(prefs) != null || appliedParts(prefs).isNotEmpty()
+            if (!isAuto && !hasTrial && !hasApplied) {
+                cancelAlarm(app)
+                unregisterScreenOffReceiver(app)
+                return@runAsync
+            }
             val screenOn = app.getSystemService(PowerManager::class.java)?.isInteractive == true
             val foreground = app.getSystemService(UserManager::class.java)?.isUserForeground == true
-            val prefs = prefs(app)
-            if (screenOn && foreground && prefs != null && wouldChange(app, prefs)) {
+            if (screenOn && foreground && wouldChange(app, prefs)) {
                 registerScreenOffReceiver(app)
-                setAlarm(app, System.currentTimeMillis() + SCREEN_ON_DELAY_MS)
             } else {
                 unregisterScreenOffReceiver(app)
                 evaluate(app)
@@ -617,11 +645,10 @@ object HolidayThemes {
         setAlarm(
             context,
             next.atStartOfDay(ZoneId.systemDefault()).toInstant().toEpochMilli(),
-            exact = next == change,
         )
     }
 
-    private fun setAlarm(context: Context, atMillis: Long, exact: Boolean = true) {
+    private fun setAlarm(context: Context, atMillis: Long) {
         val alarms = context.getSystemService(AlarmManager::class.java) ?: return
         val intent = PendingIntent.getBroadcast(
             context,
@@ -630,11 +657,21 @@ object HolidayThemes {
                 .setAction(HolidayActionReceiver.ACTION_ALARM),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        if (exact && alarms.canScheduleExactAlarms()) {
-            alarms.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMillis, intent)
-        } else {
-            alarms.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, atMillis, intent)
-        }
+        // Non-wakeup inexact RTC alarm so holiday transitions never wake the AP from Doze.
+        alarms.set(AlarmManager.RTC, atMillis, intent)
+    }
+
+    private fun cancelAlarm(context: Context) {
+        val alarms = context.getSystemService(AlarmManager::class.java) ?: return
+        val intent = PendingIntent.getBroadcast(
+            context,
+            0,
+            Intent(context, HolidayActionReceiver::class.java)
+                .setAction(HolidayActionReceiver.ACTION_ALARM),
+            PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_NO_CREATE,
+        ) ?: return
+        alarms.cancel(intent)
+        intent.cancel()
     }
 
     // -------------------------------------------------------------------------

@@ -20,7 +20,6 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import com.android.settings.core.SubSettingLauncher
 import android.provider.Settings
-import android.util.Base64
 import android.util.Xml
 import android.widget.Toast
 import androidx.activity.result.contract.ActivityResultContracts
@@ -31,21 +30,15 @@ import com.android.settings.SettingsPreferenceFragment
 import com.android.settings.search.BaseSearchIndexProvider
 import com.android.settingslib.search.SearchIndexable
 import com.android.settingslib.search.SearchIndexableRaw
-import java.io.BufferedReader
-import java.io.ByteArrayInputStream
-import java.io.InputStreamReader
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.io.InputStream
 import java.io.StringReader
-import java.net.HttpURLConnection
-import java.net.URL
 import java.nio.charset.StandardCharsets
-import java.security.MessageDigest
-import java.security.cert.CertificateFactory
-import java.security.cert.X509Certificate
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
 import java.util.concurrent.TimeUnit
-import java.util.regex.Pattern
 import android.util.Log
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.launch
@@ -106,25 +99,7 @@ class TrickyStore : SettingsPreferenceFragment() {
         // falls back to AUTO, so the UI refuses it rather than let it degrade silently.
         private val VALID_TARGET_MODES = setOf("AUTO", "LEAF_HACK", "GENERATE", "SKIP")
 
-        // Fallback trust anchors, used only if the live roots fetch fails and
-        // no cached copy exists yet. Google may add/rotate roots at any time;
-        // the live fetch from ROOTS_URL is the source of truth, this list
-        // exists purely so first-run/offline behaviour degrades safely
-        // instead of trusting nothing.
-        // Google Hardware Attestation Root (RSA-4096), original 2019 issuance
-        private const val FALLBACK_ROOT_RSA_2019_SHA256 =
-            "1EF1A04B8BA58AB94589AC498C8982A783F24EA7307E0159A0C3A73B377D87CC"
-        // Google Hardware Attestation Root (RSA-4096), reissued 2022
-        private const val FALLBACK_ROOT_RSA_2022_SHA256 =
-            "CEDB1CB6DC896AE5EC797348BCE9286753C2B38EE71CE0FBE34A9A1248800DFC"
-        // Google Hardware Attestation Root (EC P-384) "Key Attestation CA1", 2025
-        private const val FALLBACK_ROOT_EC_2025_SHA256 =
-            "6D9DB4CE6C5C0B293166D08986E05774A8776CEB525D9E4329520DE12BA4BCC0"
-
-        private const val ROOTS_URL = "https://android.googleapis.com/attestation/root"
-        private const val ROOTS_CACHE_KEY       = "spoof_trickystore_cached_roots"
-        private const val ROOTS_CACHED_AT_KEY   = "spoof_trickystore_roots_cached_at"
-        private val ROOTS_CACHE_TTL_MS = TimeUnit.DAYS.toMillis(30)
+        private const val MAX_IMPORT_BYTES = 1024 * 1024 // 1 MiB
 
         // Keys & setting names
         internal const val KEYBOX_KEY                 = "spoof_trickystore_keybox"
@@ -139,10 +114,6 @@ class TrickyStore : SettingsPreferenceFragment() {
         internal const val LAST_REVOCATION_STATUS_KEY = "spoof_trickystore_last_revocation_status"
         private const val LAST_REVOCATION_REASON_KEY = "spoof_trickystore_last_revocation_reason"
 
-        private const val CACHED_REVOKED_SERIALS_KEY = "spoof_trickystore_cached_revoked_serials"
-        private const val CACHED_REVOKED_AT_KEY       = "spoof_trickystore_cached_revoked_at"
-        private val CACHE_TRUST_WINDOW_MS = TimeUnit.DAYS.toMillis(7)
-
         private const val TRICKYSTORE_ENABLED_KEY    = "spoof_trickystore_enabled"
 
         private const val VENDING_PACKAGE            = "com.android.vending"
@@ -155,13 +126,24 @@ class TrickyStore : SettingsPreferenceFragment() {
         private const val SAFETY_CORE_PACKAGE        = "com.google.android.safetycore"
         private const val VELVET_PACKAGE             = "com.google.android.googlequicksearchbox"
 
-        private const val REVOCATION_URL     =
-            "https://android.googleapis.com/attestation/status?encrypted=0"
         private const val KEYBOX_REPO_URL =
             "https://keybox.kowx712.cc/"
 
-        /** Warn user when the leaf cert expires within this window. */
-        private val EXPIRY_WARN_MS = TimeUnit.DAYS.toMillis(14)
+        private fun readBytesBounded(input: InputStream, maxBytes: Int): ByteArray {
+            val out = ByteArrayOutputStream()
+            val buf = ByteArray(8192)
+            var total = 0
+            while (true) {
+                val n = input.read(buf)
+                if (n <= 0) break
+                total += n
+                if (total > maxBytes) {
+                    throw IOException("File exceeds ${maxBytes / 1024} KiB limit")
+                }
+                out.write(buf, 0, n)
+            }
+            return out.toByteArray()
+        }
 
         /**
          * Puts the spoofing settings back to a fresh-install state: the PIF
@@ -204,42 +186,47 @@ class TrickyStore : SettingsPreferenceFragment() {
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
         isKeyboxPickerOpen = false
+        if (!isAdded || view == null) return@registerForActivityResult
         if (result.resultCode != Activity.RESULT_OK) return@registerForActivityResult
-        result.data?.data?.let { uri ->
+        val uri = result.data?.data ?: return@registerForActivityResult
+        val appContext = context?.applicationContext ?: return@registerForActivityResult
+        viewLifecycleOwner.lifecycleScope.launch {
             try {
-                val bytes = requireContext().contentResolver.openInputStream(uri)
-                    ?.use { it.readBytes() } ?: ByteArray(0)
-                val rawXml = bytes.toString(Charsets.UTF_8)
+                val rawXml = withContext(Dispatchers.IO) {
+                    val bytes = appContext.contentResolver.openInputStream(uri)
+                        ?.use { readBytesBounded(it, MAX_IMPORT_BYTES) } ?: ByteArray(0)
+                    bytes.toString(Charsets.UTF_8)
+                }
+                if (!isAdded) return@launch
                 // The framework rejects a keybox that fails these checks, so refuse it here
                 // instead of storing something that silently never takes effect.
-                val problem = keyboxProblem(rawXml)
+                val problem = withContext(Dispatchers.IO) { keyboxProblem(rawXml) }
+                if (!isAdded) return@launch
                 if (problem != null) {
                     toast(getString(R.string.ts_fetch_keybox_failed, problem))
-                    return@registerForActivityResult
+                    return@launch
                 }
                 if (!EosIntegrityClient.isAvailable()) {
                     Log.e(TAG, "EosIntegrityService unavailable; refusing to store keybox in Settings.Secure")
                     toast(getString(R.string.ts_fetch_keybox_failed, "Integrity service unavailable"))
-                    return@registerForActivityResult
+                    return@launch
                 }
-                lifecycleScope.launch {
-                    val rpc = withContext(Dispatchers.IO) {
-                        EosIntegrityClient.importUserKeybox(rawXml)
-                    }
-                    if (!isAdded) return@launch
-                    if (rpc != null && rpc.ok) {
-                        toast(getString(R.string.ts_keybox_imported))
-                        currentRevocationStatus = RevocationStatus.UNKNOWN
-                        currentRevocationReason = ""
-                        refreshStatus()
-                        offerWipeAfterCheck = true
-                        checkKeyboxRevocation()
-                    } else {
-                        toast(getString(R.string.ts_fetch_keybox_failed, rpc?.message ?: "IPC error"))
-                    }
+                val rpc = withContext(Dispatchers.IO) {
+                    EosIntegrityClient.importUserKeybox(rawXml)
+                }
+                if (!isAdded) return@launch
+                if (rpc != null && rpc.ok) {
+                    toast(getString(R.string.ts_keybox_imported))
+                    currentRevocationStatus = RevocationStatus.UNKNOWN
+                    currentRevocationReason = ""
+                    refreshStatus()
+                    offerWipeAfterCheck = true
+                    checkKeyboxRevocation()
+                } else {
+                    toast(getString(R.string.ts_fetch_keybox_failed, rpc?.message ?: "IPC error"))
                 }
             } catch (e: Exception) {
-                toast(getString(R.string.ts_failed, e.message ?: ""))
+                if (isAdded) toast(getString(R.string.ts_failed, e.message ?: ""))
             }
         }
     }
@@ -247,14 +234,20 @@ class TrickyStore : SettingsPreferenceFragment() {
     private val targetPicker = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
+        if (!isAdded || view == null) return@registerForActivityResult
         if (result.resultCode != Activity.RESULT_OK) return@registerForActivityResult
-        result.data?.data?.let { uri ->
+        val uri = result.data?.data ?: return@registerForActivityResult
+        val appContext = context?.applicationContext ?: return@registerForActivityResult
+        viewLifecycleOwner.lifecycleScope.launch {
             try {
-                val text = requireContext().contentResolver.openInputStream(uri)
-                    ?.use { it.readBytes().toString(StandardCharsets.UTF_8) } ?: ""
+                val text = withContext(Dispatchers.IO) {
+                    appContext.contentResolver.openInputStream(uri)
+                        ?.use { readBytesBounded(it, MAX_IMPORT_BYTES).toString(StandardCharsets.UTF_8) } ?: ""
+                }
+                if (!isAdded) return@launch
                 importTargets(text)
             } catch (e: Exception) {
-                toast(getString(R.string.ts_failed, e.message ?: ""))
+                if (isAdded) toast(getString(R.string.ts_failed, e.message ?: ""))
             }
         }
     }
@@ -264,7 +257,7 @@ class TrickyStore : SettingsPreferenceFragment() {
      * mode suffix (`?` leaf, `!` cert, `-` skip, `#` comments), or a JSON array of
      * {"package", "mode"} objects. Anything else is refused instead of being stored.
      */
-    private fun importTargets(raw: String) {
+    private suspend fun importTargets(raw: String) {
         val text = raw.removePrefix("\uFEFF").trim()
         if (text.isEmpty()) {
             toast(getString(R.string.ts_target_list_invalid, "-"))
@@ -293,14 +286,22 @@ class TrickyStore : SettingsPreferenceFragment() {
                 return
             }
         }
-        if (EosIntegrityClient.isAvailable()) {
-            val rpc = EosIntegrityClient.importUserTargets(text)
-            if (rpc != null && !rpc.ok) {
-                toast(getString(R.string.ts_target_list_invalid, rpc.message.ifEmpty { rpc.code }))
-                return
+        val appContext = context?.applicationContext ?: return
+        val rpcError = withContext(Dispatchers.IO) {
+            if (EosIntegrityClient.isAvailable()) {
+                val rpc = EosIntegrityClient.importUserTargets(text)
+                if (rpc != null && !rpc.ok) {
+                    return@withContext rpc.message.ifEmpty { rpc.code }
+                }
             }
+            Settings.Secure.putString(appContext.contentResolver, TARGET_KEY, text)
+            null
         }
-        Settings.Secure.putString(requireContext().contentResolver, TARGET_KEY, text)
+        if (!isAdded) return
+        if (rpcError != null) {
+            toast(getString(R.string.ts_target_list_invalid, rpcError))
+            return
+        }
         toast(getString(R.string.ts_target_list_imported))
         refreshStatus()
     }
@@ -568,32 +569,36 @@ class TrickyStore : SettingsPreferenceFragment() {
             updateFetchButtonState(keyboxExists = false)
             return
         }
+        if (!isAdded || view == null) return
         isCheckInProgress = true
         currentRevocationStatus = RevocationStatus.CHECKING
         applyRevocationUi(RevocationStatus.CHECKING)
         updateFetchButtonState(keyboxExists = true)
 
-        lifecycleScope.launch {
-            val summary = withContext(Dispatchers.IO) {
-                EosIntegrityClient.checkKeyboxRevocation()
-            }
-            isCheckInProgress = false
-            if (!isAdded) return@launch
-            if (summary != null) {
-                cachedKeyboxSummary = summary
-                val status = parseRevocationStatus(summary.revocationStatus)
-                val reason = summary.revocationReason
-                currentRevocationStatus = status
-                currentRevocationReason = reason
-                applyRevocationUi(status, reason)
-                updateFetchButtonState(keyboxExists = summary.present)
-                refreshStatus()
-                handleActionableStatus(status)
-                offerWipeIfPending(status)
-            } else {
-                ui.revocationChecking = false
-                ui.revocationSummary = getString(R.string.ts_revocation_error, "IPC error")
-                offerWipeIfPending(null)
+        viewLifecycleOwner.lifecycleScope.launch {
+            try {
+                val summary = withContext(Dispatchers.IO) {
+                    EosIntegrityClient.checkKeyboxRevocation()
+                }
+                if (!isAdded) return@launch
+                if (summary != null) {
+                    cachedKeyboxSummary = summary
+                    val status = parseRevocationStatus(summary.revocationStatus)
+                    val reason = summary.revocationReason
+                    currentRevocationStatus = status
+                    currentRevocationReason = reason
+                    applyRevocationUi(status, reason)
+                    updateFetchButtonState(keyboxExists = summary.present)
+                    refreshStatus()
+                    handleActionableStatus(status)
+                    offerWipeIfPending(status)
+                } else {
+                    ui.revocationChecking = false
+                    ui.revocationSummary = getString(R.string.ts_revocation_error, "IPC error")
+                    offerWipeIfPending(null)
+                }
+            } finally {
+                isCheckInProgress = false
             }
         }
     }
@@ -622,340 +627,6 @@ class TrickyStore : SettingsPreferenceFragment() {
                 // else: same, leave official keybox in place
             }
             else -> Unit
-        }
-    }
-
-    // ---- Core revocation logic (runs on IO dispatcher) ----------------------
-
-    private fun performRevocationCheck(raw: String): Pair<RevocationStatus, String> {
-        val xml = decodeKeyboxXml(raw)
-            ?: return Pair(RevocationStatus.UNKNOWN, "")
-
-        // 1. Parse the certificate chain of every <Key>. A keybox normally holds an ECDSA
-        // and an RSA chain, which must be validated one at a time: as a single list the
-        // EC root is checked against the RSA leaf and always fails.
-        val chains = extractChains(xml)
-        if (chains.isEmpty()) return Pair(RevocationStatus.UNKNOWN, "")
-
-        // 2. Validate each chain: each cert must be signed by the next, root must be trusted
-        val chainError = chains.firstNotNullOfOrNull { validateChain(it) }
-        if (chainError != null) {
-            val status = if (chainError == "UNTRUSTED_ROOT")
-                RevocationStatus.UNTRUSTED_ROOT
-            else
-                RevocationStatus.CHAIN_INVALID
-            return Pair(status, chainError)
-        }
-
-        // 4. Check leaf cert expiry, on whichever leaf runs out first
-        val leafExpiry = chains.minOf { it.first().notAfter.time }
-        val now = System.currentTimeMillis()
-        if (leafExpiry < now) {
-            // Already expired – treat like chain invalid so it gets replaced
-            return Pair(RevocationStatus.CHAIN_INVALID, "CERT_EXPIRED")
-        }
-        val expiringStatus = if (leafExpiry - now < EXPIRY_WARN_MS)
-            RevocationStatus.EXPIRING_SOON else null
-
-        // 5. Fetch Google's revocation JSON
-        val serials = serialKeys(chains.flatten())
-        val revJson = fetchRevocationJson()
-            ?: return checkCachedRevocation(serials)
-
-        // 6. Check each serial against the revocation list
-        val entries = revJson.optJSONObject("entries")
-        if (entries != null) {
-            for (serial in serials) {
-                val entry = entries.optJSONObject(serial) ?: continue
-                val status = entry.optString("status", "").uppercase()
-                val reason = entry.optString("reason", "").uppercase()
-                when (status) {
-                    "REVOKED"   -> {
-                        cacheRevokedSerial(serial)
-                        return Pair(RevocationStatus.REVOKED, reason)
-                    }
-                    "SUSPENDED" -> {
-                        cacheRevokedSerial(serial)
-                        return Pair(RevocationStatus.SUSPENDED, reason)
-                    }
-                }
-            }
-        }
-        // Live check passed cleanly — clear any stale cached bad-serial entry
-        // for this keybox so a future offline fallback doesn't misfire.
-        clearCachedRevokedSerials()
-
-        // 7. If the cert is expiring soon, surface that now (it passed all other checks)
-        if (expiringStatus != null) {
-            val expiryFormatted = SimpleDateFormat("yyyy-MM-dd", Locale.getDefault())
-                .format(Date(leafExpiry))
-            return Pair(expiringStatus, expiryFormatted)
-        }
-
-        return Pair(RevocationStatus.VALID, "")
-    }
-
-    // ---- Certificate parsing ------------------------------------------------
-
-    private fun decodeKeyboxXml(payload: String): String? {
-        val trimmed = payload.trim()
-        if (trimmed.startsWith("<")) return trimmed
-        return try {
-            val decoded = Base64.decode(trimmed, Base64.DEFAULT)
-            val asXml = String(decoded, Charsets.UTF_8).trim()
-            if (asXml.startsWith("<")) asXml else null
-        } catch (_: Exception) { null }
-    }
-
-    /**
-     * The certificate chain of each <Key>, leaf first. A document without <Key> blocks is
-     * treated as one chain.
-     */
-    private fun extractChains(xml: String): List<List<X509Certificate>> {
-        val chains = Regex("<Key\\b[^>]*>([\\s\\S]*?)</Key>").findAll(xml)
-            .map { extractCertificates(it.groupValues[1]) }
-            .filter { it.isNotEmpty() }
-            .toList()
-        if (chains.isNotEmpty()) return chains
-        return extractCertificates(xml).let { if (it.isEmpty()) emptyList() else listOf(it) }
-    }
-
-    /**
-     * The spellings a serial can have in Google's revocation list: lowercase hex without
-     * leading zeros for 128-bit serials, plain decimal for the old 64-bit ones.
-     */
-    private fun serialKeys(certs: List<X509Certificate>): List<String> =
-        certs.flatMap { listOf(it.serialNumber.toString(16), it.serialNumber.toString()) }
-            .distinct()
-
-    private fun extractCertificates(xml: String): List<X509Certificate> {
-        val certs = mutableListOf<X509Certificate>()
-        val factory = CertificateFactory.getInstance("X.509")
-        val matcher = Pattern.compile(
-            "-----BEGIN CERTIFICATE-----([\\s\\S]+?)-----END CERTIFICATE-----"
-        ).matcher(xml)
-        while (matcher.find()) {
-            try {
-                val der = Base64.decode(
-                    matcher.group(1)!!.replace("\\s".toRegex(), ""), Base64.DEFAULT)
-                certs.add(
-                    factory.generateCertificate(ByteArrayInputStream(der)) as X509Certificate)
-            } catch (_: Exception) {}
-        }
-        return certs
-    }
-
-    /**
-     * Validates the certificate chain:
-     * - Each cert[i] must be signed by cert[i+1]
-     * - The last cert must be self-signed and its public-key fingerprint must
-     *   match one of the known Google attestation root fingerprints.
-     *
-     * Returns null if the chain is valid, or a short error string on failure.
-     */
-    private fun validateChain(certs: List<X509Certificate>): String? {
-        if (certs.size < 2) return "CHAIN_TOO_SHORT"
-
-        // Verify each link: cert[i] signed by cert[i+1]
-        for (i in 0 until certs.size - 1) {
-            try {
-                certs[i].verify(certs[i + 1].publicKey)
-            } catch (_: Exception) {
-                return "BAD_SIGNATURE_AT_$i"
-            }
-        }
-
-        // Root must be self-signed
-        val root = certs.last()
-        try {
-            root.verify(root.publicKey)
-        } catch (_: Exception) {
-            return "ROOT_NOT_SELF_SIGNED"
-        }
-
-        // Root must match a live-fetched Google attestation root, or (if the
-        // live/cached fetch is unavailable) one of the fallback fingerprints.
-        // Live anchors are compared by public key, not certificate hash: Google
-        // reissues a root under a new certificate with the same key (the 2019 RSA
-        // root became the 2022 one), so keyboxes still chaining to the old
-        // certificate would never match by hash. The signature checks above tie
-        // the chain to that key. Fallbacks are certificate hashes.
-        val trustAnchors = getTrustAnchors()
-        val rootFingerprint = sha256Hex(root.encoded)
-        val trusted = if (trustAnchors.isNotEmpty()) {
-            val rootKey = sha256Hex(root.publicKey.encoded)
-            trustAnchors.any { sha256Hex(it.publicKey.encoded) == rootKey }
-        } else {
-            val fallbackRoots = setOf(
-                normalise(FALLBACK_ROOT_RSA_2019_SHA256),
-                normalise(FALLBACK_ROOT_RSA_2022_SHA256),
-                normalise(FALLBACK_ROOT_EC_2025_SHA256),
-            )
-            rootFingerprint in fallbackRoots
-        }
-        if (!trusted) {
-            Log.w(TAG, "untrusted root: fingerprint=$rootFingerprint " +
-                "liveAnchors=${trustAnchors.size}")
-            return "UNTRUSTED_ROOT"
-        }
-
-        return null  // chain is valid
-    }
-
-    // ---- Network helpers ----------------------------------------------------
-
-    private fun fetchRevocationJson(): JSONObject? {
-        var conn: HttpURLConnection? = null
-        return try {
-            conn = openFreshConnection(REVOCATION_URL)
-            if (conn.responseCode == HttpURLConnection.HTTP_OK) {
-                JSONObject(BufferedReader(InputStreamReader(conn.inputStream)).use { it.readText() })
-            } else {
-                null
-            }
-        } catch (_: Exception) {
-            null
-        } finally {
-            conn?.disconnect()
-        }
-    }
-
-    /**
-     * Opens a connection with cache-busting so a stale CDN-cached 200 isn't
-     * mistaken for a fresh answer. The android.googleapis.com/attestation
-     * endpoints sit behind a CDN that can serve outdated data even past
-     * their Cache-Control max-age.
-     */
-    private fun openFreshConnection(url: String): HttpURLConnection {
-        val busted = url + (if ('?' in url) "&" else "?") + "_=${System.nanoTime()}"
-        val conn = URL(busted).openConnection() as HttpURLConnection
-        conn.connectTimeout = 10_000
-        conn.readTimeout = 10_000
-        conn.setRequestProperty("Cache-Control", "max-age=0")
-        conn.setRequestProperty("Accept-Encoding", "identity")
-        return conn
-    }
-
-    /**
-     * Returns the current set of Google attestation root certificates.
-     * Tries a live fetch from ROOTS_URL first; falls back to a cached copy
-     * (however old) if the fetch fails; returns empty if there is no cache
-     * at all, in which case the caller falls back to the hardcoded
-     * FALLBACK_ROOT_*_SHA256 fingerprints.
-     */
-    private fun getTrustAnchors(): Set<X509Certificate> {
-        val resolver = requireContext().contentResolver
-        val cached = Settings.Secure.getString(resolver, ROOTS_CACHE_KEY)
-        val cachedAt = Settings.Secure.getLong(resolver, ROOTS_CACHED_AT_KEY, 0L)
-        val now = System.currentTimeMillis()
-        val cacheIsFresh = !cached.isNullOrEmpty() &&
-            cachedAt > 0L &&
-            cachedAt <= now &&
-            now - cachedAt <= ROOTS_CACHE_TTL_MS
-
-        if (cacheIsFresh) {
-            parseRootsJson(cached!!)?.let { return it }
-        }
-
-        val live = fetchTrustAnchorsLive()
-        if (live != null) {
-            cacheTrustAnchors(live.second)
-            return live.first
-        }
-
-        if (!cached.isNullOrEmpty()) {
-            parseRootsJson(cached)?.let { return it }
-        }
-        return emptySet()
-    }
-
-    /** Returns (parsed certs, raw json) on success, null on any failure. */
-    private fun fetchTrustAnchorsLive(): Pair<Set<X509Certificate>, String>? {
-        var conn: HttpURLConnection? = null
-        return try {
-            conn = openFreshConnection(ROOTS_URL)
-            if (conn.responseCode == HttpURLConnection.HTTP_OK) {
-                val raw = BufferedReader(InputStreamReader(conn.inputStream)).use { it.readText() }
-                val certs = parseRootsJson(raw)
-                if (certs != null) {
-                    Log.d(TAG, "fetched ${certs.size} live attestation root(s)")
-                    Pair(certs, raw)
-                } else {
-                    Log.w(TAG, "roots fetch: response parsed to zero valid certs")
-                    null
-                }
-            } else {
-                Log.w(TAG, "roots fetch failed: HTTP ${conn.responseCode}")
-                null
-            }
-        } catch (e: Exception) {
-            Log.w(TAG, "roots fetch failed", e)
-            null
-        } finally {
-            conn?.disconnect()
-        }
-    }
-
-    private fun parseRootsJson(raw: String): Set<X509Certificate>? = try {
-        val array = org.json.JSONArray(raw)
-        val factory = CertificateFactory.getInstance("X.509")
-        (0 until array.length()).mapNotNull { i ->
-            try {
-                val pem = array.getString(i)
-                factory.generateCertificate(
-                    ByteArrayInputStream(pem.toByteArray(Charsets.UTF_8))
-                ) as X509Certificate
-            } catch (_: Exception) { null }
-        }.toSet().ifEmpty { null }
-    } catch (_: Exception) { null }
-
-    private fun cacheTrustAnchors(raw: String) {
-        Settings.Secure.putString(requireContext().contentResolver, ROOTS_CACHE_KEY, raw)
-        Settings.Secure.putLong(
-            requireContext().contentResolver, ROOTS_CACHED_AT_KEY, System.currentTimeMillis())
-    }
-
-    // ---- Offline revocation cache --------------------------------------------
-
-    /**
-     * Records that [serial] was seen as revoked/suspended on a successful live
-     * check, so a later fetch failure can still flag it. Downgrade-only: this
-     * cache is never consulted to assert VALID, only REVOKED/SUSPENDED.
-     */
-    private fun cacheRevokedSerial(serial: String) {
-        Settings.Secure.putString(
-            requireContext().contentResolver, CACHED_REVOKED_SERIALS_KEY, serial)
-        Settings.Secure.putLong(
-            requireContext().contentResolver, CACHED_REVOKED_AT_KEY,
-            System.currentTimeMillis())
-    }
-
-    private fun clearCachedRevokedSerials() {
-        Settings.Secure.putString(
-            requireContext().contentResolver, CACHED_REVOKED_SERIALS_KEY, "")
-        Settings.Secure.putLong(
-            requireContext().contentResolver, CACHED_REVOKED_AT_KEY, 0L)
-    }
-
-    /**
-     * Fallback used when the live revocation fetch fails. Only ever returns
-     * REVOKED/SUSPENDED (if a cached serial for this keybox is still within
-     * the trust window) or UNKNOWN — never VALID, since we cannot confirm
-     * that today without a successful live check.
-     */
-    private fun checkCachedRevocation(serials: List<String>): Pair<RevocationStatus, String> {
-        val cachedAt = Settings.Secure.getLong(
-            requireContext().contentResolver, CACHED_REVOKED_AT_KEY, 0L)
-        if (cachedAt == 0L ||
-            System.currentTimeMillis() - cachedAt > CACHE_TRUST_WINDOW_MS) {
-            return Pair(RevocationStatus.UNKNOWN, "")
-        }
-        val cachedSerial = Settings.Secure.getString(
-            requireContext().contentResolver, CACHED_REVOKED_SERIALS_KEY)
-        return if (!cachedSerial.isNullOrEmpty() && serials.contains(cachedSerial)) {
-            Pair(RevocationStatus.SUSPENDED, "CACHED_OFFLINE")
-        } else {
-            Pair(RevocationStatus.UNKNOWN, "")
         }
     }
 
@@ -1264,18 +935,6 @@ class TrickyStore : SettingsPreferenceFragment() {
         return s.replace(Regex("<!--.*?-->", RegexOption.DOT_MATCHES_ALL), "").trim()
     }
 
-    // ---- Crypto helpers -----------------------------------------------------
-
-    /** SHA-256 of [input] bytes, returned as contiguous uppercase hex. */
-    private fun sha256Hex(input: ByteArray): String {
-        val digest = MessageDigest.getInstance("SHA-256").digest(input)
-        return digest.joinToString("") { "%02X".format(it) }
-    }
-
-    /** Strip colons/spaces and uppercase for consistent comparison. */
-    private fun normalise(fingerprint: String) =
-        fingerprint.replace(":", "").replace(" ", "").uppercase()
-
     /**
      * Returns true if [patchDate] (a single YYYY-MM-DD value, not the
      * multi-line per-package block format) is more than 12 months old.
@@ -1296,8 +955,10 @@ class TrickyStore : SettingsPreferenceFragment() {
 
     // ---- Misc ---------------------------------------------------------------
 
-    private fun toast(msg: String) =
-        Toast.makeText(requireContext(), msg, Toast.LENGTH_SHORT).show()
+    private fun toast(msg: String) {
+        val ctx = context ?: return
+        Toast.makeText(ctx, msg, Toast.LENGTH_SHORT).show()
+    }
 
     override fun getMetricsCategory(): Int = MetricsProto.MetricsEvent.EXPRESSIVE_STUDIO
 }

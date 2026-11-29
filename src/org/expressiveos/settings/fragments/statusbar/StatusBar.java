@@ -113,24 +113,27 @@ public class StatusBar extends SettingsPreferenceFragment implements
         super.onCreate(savedInstanceState);
         addPreferencesFromResource(R.xml.studio_settings_status_bar);
 
-        ContentResolver resolver = getActivity().getContentResolver();
         final Context context = getContext();
+        if (context == null) return;
+        ContentResolver resolver = context.getContentResolver();
         final PreferenceScreen prefScreen = getPreferenceScreen();
 
         mStatusBarClock = findPreference(STATUS_BAR_CLOCK_STYLE);
 
         // Adjust status bar preferences for RTL
-        if (getResources().getConfiguration().getLayoutDirection() == View.LAYOUT_DIRECTION_RTL) {
-            if (DeviceUtils.hasCenteredCutout(context)) {
-                mStatusBarClock.setEntries(R.array.status_bar_clock_position_entries_notch_rtl);
-                mStatusBarClock.setEntryValues(R.array.status_bar_clock_position_values_notch_rtl);
-            } else {
-                mStatusBarClock.setEntries(R.array.status_bar_clock_position_entries_rtl);
-                mStatusBarClock.setEntryValues(R.array.status_bar_clock_position_values_rtl);
+        if (mStatusBarClock != null) {
+            if (getResources().getConfiguration().getLayoutDirection() == View.LAYOUT_DIRECTION_RTL) {
+                if (DeviceUtils.hasCenteredCutout(context)) {
+                    mStatusBarClock.setEntries(R.array.status_bar_clock_position_entries_notch_rtl);
+                    mStatusBarClock.setEntryValues(R.array.status_bar_clock_position_values_notch_rtl);
+                } else {
+                    mStatusBarClock.setEntries(R.array.status_bar_clock_position_entries_rtl);
+                    mStatusBarClock.setEntryValues(R.array.status_bar_clock_position_values_rtl);
+                }
+            } else if (DeviceUtils.hasCenteredCutout(context)) {
+                mStatusBarClock.setEntries(R.array.status_bar_clock_position_entries_notch);
+                mStatusBarClock.setEntryValues(R.array.status_bar_clock_position_values_notch);
             }
-        } else if (DeviceUtils.hasCenteredCutout(context)) {
-            mStatusBarClock.setEntries(R.array.status_bar_clock_position_entries_notch);
-            mStatusBarClock.setEntryValues(R.array.status_bar_clock_position_values_notch);
         }
 
         mScrollToTopZone = findPreference(KEY_SCROLL_TO_TOP_ZONE);
@@ -145,23 +148,29 @@ public class StatusBar extends SettingsPreferenceFragment implements
 
         mQuickPulldown =
                 (SystemSettingListPreference) findPreference(QUICK_PULLDOWN);
-        mQuickPulldown.setOnPreferenceChangeListener(this);
-        updateQuickPulldownSummary(mQuickPulldown.getIntValue(0));
+        if (mQuickPulldown != null) {
+            mQuickPulldown.setOnPreferenceChangeListener(this);
+            updateQuickPulldownSummary(mQuickPulldown.getIntValue(0));
 
-        // Adjust status bar preferences for RTL
-        if (getResources().getConfiguration().getLayoutDirection() == View.LAYOUT_DIRECTION_RTL) {
-            mQuickPulldown.setEntries(R.array.status_bar_quick_qs_pulldown_entries_rtl);
-            mQuickPulldown.setEntryValues(R.array.status_bar_quick_qs_pulldown_values_rtl);
+            // Adjust status bar preferences for RTL
+            if (getResources().getConfiguration().getLayoutDirection() == View.LAYOUT_DIRECTION_RTL) {
+                mQuickPulldown.setEntries(R.array.status_bar_quick_qs_pulldown_entries_rtl);
+                mQuickPulldown.setEntryValues(R.array.status_bar_quick_qs_pulldown_values_rtl);
+            }
         }
 
         mIconsCategory = findPreference(KEY_ICONS_CATEGORY);
         mBluetoothBatteryStatus = findPreference(KEY_BLUETOOTH_BATTERY_STATUS);
 
-        if (!DeviceUtils.deviceSupportsBluetooth(context)) {
+        if (!DeviceUtils.deviceSupportsBluetooth(context)
+                && mIconsCategory != null && mBluetoothBatteryStatus != null) {
             mIconsCategory.removePreference(mBluetoothBatteryStatus);
         }
 
         mClockChip = findPreference(KEY_CLOCK_CHIP);
+        if (mClockChip != null) {
+            mClockChip.setOnPreferenceChangeListener(this);
+        }
         updateClockChipSummary();
 
         mClockChipGradientStartColor = (SystemSettingColorPickerPreference)
@@ -171,10 +180,14 @@ public class StatusBar extends SettingsPreferenceFragment implements
 
         mClockChipGradientAngle = (SystemSettingSeekBarPreference)
                 findPreference(KEY_CLOCK_CHIP_GRADIENT_ANGLE);
-        mClockChipGradientAngle.setOnPreferenceChangeListener(this);
+        if (mClockChipGradientAngle != null) {
+            mClockChipGradientAngle.setOnPreferenceChangeListener(this);
+        }
 
         mClockChipGradientMaskText = findPreference(KEY_CLOCK_CHIP_GRADIENT_MASK_TEXT);
-        mClockChipGradientMaskText.setOnPreferenceChangeListener(this);
+        if (mClockChipGradientMaskText != null) {
+            mClockChipGradientMaskText.setOnPreferenceChangeListener(this);
+        }
 
         int currentChipStyle = Settings.System.getIntForUser(
                 resolver,
@@ -465,9 +478,9 @@ public class StatusBar extends SettingsPreferenceFragment implements
         }
         if (preference == mLogoCustomImage) {
             try {
-                Intent intent = new Intent(Intent.ACTION_PICK,
-                        MediaStore.Images.Media.EXTERNAL_CONTENT_URI);
-                intent.setType("image/*");
+                Intent intent = new Intent(Intent.ACTION_PICK);
+                intent.setDataAndType(
+                        MediaStore.Images.Media.EXTERNAL_CONTENT_URI, "image/*");
                 startActivityForResult(intent, LOGO_CUSTOM_IMAGE_REQUEST);
             } catch (Exception e) {
                 Toast.makeText(getContext(),

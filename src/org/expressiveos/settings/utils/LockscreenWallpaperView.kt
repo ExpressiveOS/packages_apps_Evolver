@@ -16,6 +16,7 @@
 
 package org.expressiveos.settings.utils
 
+import android.app.WallpaperColors
 import android.app.WallpaperManager
 import android.content.Context
 import android.graphics.Bitmap
@@ -25,10 +26,12 @@ import android.graphics.drawable.Drawable
 import android.os.Handler
 import android.os.Looper
 import android.util.AttributeSet
+import android.view.View
 import android.widget.ImageView
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.withContext
 import java.io.FileDescriptor
@@ -40,34 +43,76 @@ class LockscreenWallpaperView @JvmOverloads constructor(
 ) : ImageView(context, attrs, defStyleAttr) {
 
     private val handler = Handler(Looper.getMainLooper())
-    private val scope = CoroutineScope(Dispatchers.Main + Job())
+    private val scope = CoroutineScope(Dispatchers.Main + SupervisorJob())
 
     private var lastWallpaperId: Int = -1
     private var lastTargetWidth: Int = -1
     private var lastTargetHeight: Int = -1
     private var pendingJob: Job? = null
+    private var colorsListenerRegistered: Boolean = false
 
-    private val wallpaperChecker = object : Runnable {
-        override fun run() {
+    private val updateRunnable = Runnable {
+        if (isAttachedToWindow && windowVisibility == View.VISIBLE) {
             updateLockscreenWallpaper()
-            handler.postDelayed(this, 2000)
         }
     }
 
+    private val colorsChangedListener =
+        WallpaperManager.OnColorsChangedListener { _: WallpaperColors?, _: Int ->
+            if (isAttachedToWindow && windowVisibility == View.VISIBLE) {
+                updateLockscreenWallpaper()
+            }
+        }
+
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        handler.removeCallbacks(wallpaperChecker)
-        post {
-            updateLockscreenWallpaper()
-            handler.postDelayed(wallpaperChecker, 2000)
+        registerWallpaperListener()
+        if (windowVisibility == View.VISIBLE) {
+            removeCallbacks(updateRunnable)
+            post(updateRunnable)
+        }
+    }
+
+    override fun onWindowVisibilityChanged(visibility: Int) {
+        super.onWindowVisibilityChanged(visibility)
+        if (visibility == View.VISIBLE && isAttachedToWindow) {
+            registerWallpaperListener()
+            removeCallbacks(updateRunnable)
+            post(updateRunnable)
+        } else {
+            unregisterWallpaperListener()
+            removeCallbacks(updateRunnable)
+            pendingJob?.cancel()
+            pendingJob = null
         }
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
         super.onSizeChanged(w, h, oldw, oldh)
-        if (w > 0 && h > 0 && (w != oldw || h != oldh) && isAttachedToWindow) {
-            post { updateLockscreenWallpaper() }
+        if (w > 0 && h > 0 && (w != oldw || h != oldh) &&
+            isAttachedToWindow && windowVisibility == View.VISIBLE
+        ) {
+            removeCallbacks(updateRunnable)
+            post(updateRunnable)
         }
+    }
+
+    private fun registerWallpaperListener() {
+        if (colorsListenerRegistered) return
+        try {
+            WallpaperManager.getInstance(context)
+                .addOnColorsChangedListener(colorsChangedListener, handler)
+            colorsListenerRegistered = true
+        } catch (_: Exception) {}
+    }
+
+    private fun unregisterWallpaperListener() {
+        if (!colorsListenerRegistered) return
+        try {
+            WallpaperManager.getInstance(context)
+                .removeOnColorsChangedListener(colorsChangedListener)
+        } catch (_: Exception) {}
+        colorsListenerRegistered = false
     }
 
     private fun updateLockscreenWallpaper() {
@@ -168,7 +213,9 @@ class LockscreenWallpaperView @JvmOverloads constructor(
     }
 
     override fun onDetachedFromWindow() {
-        handler.removeCallbacks(wallpaperChecker)
+        unregisterWallpaperListener()
+        removeCallbacks(updateRunnable)
+        handler.removeCallbacksAndMessages(null)
         pendingJob?.cancel()
         pendingJob = null
         super.onDetachedFromWindow()

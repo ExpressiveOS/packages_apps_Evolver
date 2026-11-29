@@ -27,6 +27,9 @@ import com.android.settings.SettingsPreferenceFragment
 import com.android.settings.search.BaseSearchIndexProvider
 import com.android.settingslib.search.SearchIndexable
 import com.android.settingslib.search.SearchIndexableRaw
+import java.io.ByteArrayOutputStream
+import java.io.IOException
+import java.io.InputStream
 import java.nio.charset.StandardCharsets
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.Dispatchers
@@ -60,40 +63,50 @@ class PlayIntegrityFix : SettingsPreferenceFragment() {
     private val importLauncher = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
-        if (!isAdded) return@registerForActivityResult
+        if (!isAdded || view == null) return@registerForActivityResult
         if (result.resultCode == Activity.RESULT_OK) {
-            result.data?.data?.let { uri ->
-                val ctx = context ?: return@let
+            val uri = result.data?.data ?: return@registerForActivityResult
+            val appContext = context?.applicationContext ?: return@registerForActivityResult
+            viewLifecycleOwner.lifecycleScope.launch {
                 try {
-                    val content = ctx.contentResolver.openInputStream(uri)?.use { input ->
-                        input.readBytes().toString(StandardCharsets.UTF_8)
-                    } ?: ""
-                    val normalized = normalizePifPayload(content)
-                    // Validate fingerprint before saving imported config
-                    val fp = try { JSONObject(normalized).optString("FINGERPRINT", "") } catch (_: Exception) { "" }
-                    if (fp.isNotEmpty() && !PixelDeviceRepository.isValidFingerprint(fp)) {
-                        toast(getString(R.string.pif_failed, getString(R.string.pif_invalid_fingerprint)))
-                        return@let
-                    }
-                    val stamped = JSONObject(normalized).apply {
-                        put("manually_imported", true)
-                    }.toString(2)
-                    Settings.Secure.putString(
-                        ctx.contentResolver,
-                        PIF_CONFIG_KEY,
-                        stamped
-                    )
-                    try {
-                        val patch = JSONObject(normalized).optString("SECURITY_PATCH")
-                        if (patch.isNotEmpty()) {
-                            updatePatchDateIfSimple(ctx.contentResolver, patch)
+                    val invalidFingerprint = withContext(Dispatchers.IO) {
+                        val content = appContext.contentResolver.openInputStream(uri)?.use { input ->
+                            readBytesBounded(input, MAX_PIF_IMPORT_BYTES).toString(StandardCharsets.UTF_8)
+                        } ?: ""
+                        val normalized = normalizePifPayload(content)
+                        // Validate fingerprint before saving imported config
+                        val fp = try { JSONObject(normalized).optString("FINGERPRINT", "") } catch (_: Exception) { "" }
+                        if (fp.isNotEmpty() && !PixelDeviceRepository.isValidFingerprint(fp)) {
+                            return@withContext true
                         }
-                    } catch (_: Exception) {}
+                        val stamped = JSONObject(normalized).apply {
+                            put("manually_imported", true)
+                        }.toString(2)
+                        Settings.Secure.putString(
+                            appContext.contentResolver,
+                            PIF_CONFIG_KEY,
+                            stamped
+                        )
+                        try {
+                            val patch = JSONObject(normalized).optString("SECURITY_PATCH")
+                            if (patch.isNotEmpty()) {
+                                updatePatchDateIfSimple(appContext.contentResolver, patch)
+                            }
+                        } catch (_: Exception) {}
+                        false
+                    }
+                    if (!isAdded) return@launch
+                    if (invalidFingerprint) {
+                        toast(getString(R.string.pif_failed, getString(R.string.pif_invalid_fingerprint)))
+                        return@launch
+                    }
                     killGmsWithConfirmation {
                         if (!isAdded) return@killGmsWithConfirmation
                         toast(getString(R.string.pif_imported_as, PIF_CONFIG_NAME))
                         refreshStatus()
                     }
+                } catch (e: CancellationException) {
+                    throw e
                 } catch (e: Exception) {
                     Log.e(TAG, "Failed to import config", e)
                     if (isAdded) toast(getString(R.string.pif_failed, e.message ?: ""))
@@ -548,6 +561,23 @@ class PlayIntegrityFix : SettingsPreferenceFragment() {
         private const val REFETCH_WINDOW_DAYS = 15L
         private const val PIF_ENABLED_KEY = "spoof_pif_enabled"
         internal const val LAST_AUTO_FETCH_KEY = "spoof_pif_last_auto_fetch"
+        private const val MAX_PIF_IMPORT_BYTES = 256 * 1024 // 256 KiB
+
+        private fun readBytesBounded(input: InputStream, maxBytes: Int): ByteArray {
+            val out = ByteArrayOutputStream()
+            val buf = ByteArray(8192)
+            var total = 0
+            while (true) {
+                val n = input.read(buf)
+                if (n <= 0) break
+                total += n
+                if (total > maxBytes) {
+                    throw IOException("Config file exceeds ${maxBytes / 1024} KiB limit")
+                }
+                out.write(buf, 0, n)
+            }
+            return out.toByteArray()
+        }
 
         private data class Flag(val name: String, val default: Boolean)
 

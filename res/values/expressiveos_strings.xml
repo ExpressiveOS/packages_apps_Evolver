@@ -977,6 +977,7 @@
     <string name="disable_flash_sms_summary">Convert full-screen flash messages into standard notifications.</string>
     <string name="common_clear_search">Clear search</string>
     <string name="common_system_badge">SYS</string>
+    <string name="common_more_options">More options</string>
 
     <!-- Miscellaneous/Smart Pixels -->
     <string name="smart_pixels_warning_text">Smart Pixels is a power-saving feature that disables a percentage of pixels to help extend battery life. In some cases, it may result in unresponsive touch areas on screen</string>

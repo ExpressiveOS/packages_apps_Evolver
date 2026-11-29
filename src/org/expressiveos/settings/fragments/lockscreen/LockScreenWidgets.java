@@ -100,16 +100,22 @@ public class LockScreenWidgets extends SettingsPreferenceFragment implements Pre
         initializePreferences();
         setupListeners();
 
+        Context context = getContext();
+        if (context == null) return;
         boolean isLsWidgetsEnabled = Settings.System.getIntForUser(
-                getActivity().getContentResolver(), 
-                "lockscreen_widgets_enabled", 
-                0, 
+                context.getContentResolver(),
+                "lockscreen_widgets_enabled",
+                0,
                 UserHandle.USER_CURRENT) != 0;
-        
-        mLockScreenWidgetsEnabledPref.setChecked(isLsWidgetsEnabled);
+
+        if (mLockScreenWidgetsEnabledPref != null) {
+            mLockScreenWidgetsEnabledPref.setChecked(isLsWidgetsEnabled);
+        }
         showWidgetPreferences(isLsWidgetsEnabled);
-        updateTransparencyPref(mLockScreenWidgetsStylePref.getValue());
-        updateCustomColorPref(mLockScreenWidgetsColorModePref.getValue());
+        updateTransparencyPref(mLockScreenWidgetsStylePref != null
+                ? mLockScreenWidgetsStylePref.getValue() : null);
+        updateCustomColorPref(mLockScreenWidgetsColorModePref != null
+                ? mLockScreenWidgetsColorModePref.getValue() : null);
 
         loadInitialPreferences();
     }
@@ -142,19 +148,27 @@ public class LockScreenWidgets extends SettingsPreferenceFragment implements Pre
 
     private void setupListeners() {
         for (Preference widgetPref : mWidgetPreferences) {
-            widgetPref.setOnPreferenceChangeListener(this);
-            widgetKeysMap.put(widgetPref, "");
+            if (widgetPref != null) {
+                widgetPref.setOnPreferenceChangeListener(this);
+                widgetKeysMap.put(widgetPref, "");
+            }
         }
-        mLockScreenWidgetsEnabledPref.setOnPreferenceChangeListener(this);
-        mLockScreenWidgetsStylePref.setOnPreferenceChangeListener(this);
-        mLockScreenWidgetsColorModePref.setOnPreferenceChangeListener(this);
-
-
+        if (mLockScreenWidgetsEnabledPref != null) {
+            mLockScreenWidgetsEnabledPref.setOnPreferenceChangeListener(this);
+        }
+        if (mLockScreenWidgetsStylePref != null) {
+            mLockScreenWidgetsStylePref.setOnPreferenceChangeListener(this);
+        }
+        if (mLockScreenWidgetsColorModePref != null) {
+            mLockScreenWidgetsColorModePref.setOnPreferenceChangeListener(this);
+        }
     }
 
     private void showWidgetPreferences(boolean isEnabled) {
         for (Preference widgetPref : mWidgetPreferences) {
-            widgetPref.setVisible(isEnabled);
+            if (widgetPref != null) {
+                widgetPref.setVisible(isEnabled);
+            }
         }
         if (mSlotsCategory != null) {
             mSlotsCategory.setVisible(isEnabled);
@@ -162,10 +176,14 @@ public class LockScreenWidgets extends SettingsPreferenceFragment implements Pre
     }
 
     private void loadInitialPreferences() {
-        ContentResolver resolver = getActivity().getContentResolver();
-        String mainWidgets = Settings.System.getString(resolver, LOCKSCREEN_WIDGETS_KEY);
+        Context context = getContext();
+        if (context == null) return;
+        ContentResolver resolver = context.getContentResolver();
+        String mainWidgets = Settings.System.getStringForUser(
+                resolver, LOCKSCREEN_WIDGETS_KEY, UserHandle.USER_CURRENT);
         setWidgetAndPreferenceValues(mainWidgets, mMainWidget1, mMainWidget2);
-        String extraWidgets = Settings.System.getString(resolver, LOCKSCREEN_WIDGETS_EXTRAS_KEY);
+        String extraWidgets = Settings.System.getStringForUser(
+                resolver, LOCKSCREEN_WIDGETS_EXTRAS_KEY, UserHandle.USER_CURRENT);
         setWidgetAndPreferenceValues(extraWidgets, mExtraWidget1, mExtraWidget2, mExtraWidget3, mExtraWidget4);
     }
 
@@ -206,13 +224,21 @@ public class LockScreenWidgets extends SettingsPreferenceFragment implements Pre
     }
 
     private void updateTransparencyPref(String prefValue) {
-        Integer intVal = prefValue != null ? Integer.parseInt(prefValue) : null;
-        boolean shouldShowSlider = (intVal != null && intVal == 2 || intVal == 3);
+        if (mLockScreenWidgetsTransparencyPref == null) return;
+        Integer intVal = null;
+        if (prefValue != null) {
+            try {
+                intVal = Integer.parseInt(prefValue);
+            } catch (NumberFormatException ignored) {
+            }
+        }
+        boolean shouldShowSlider = (intVal != null && (intVal == 2 || intVal == 3));
         mLockScreenWidgetsTransparencyPref.setVisible(shouldShowSlider);
     }
 
     private void updateCustomColorPref(String value) {
-        boolean shouldShow = (value != null && "custom".equals(value));
+        if (mLockScreenWidgetsColorPref == null) return;
+        boolean shouldShow = "custom".equals(value);
         mLockScreenWidgetsColorPref.setVisible(shouldShow);
     }
 
@@ -226,9 +252,13 @@ public class LockScreenWidgets extends SettingsPreferenceFragment implements Pre
         String mainWidgets = TextUtils.join(",", mainWidgetsList);
         String extraWidgets = TextUtils.join(",", extraWidgetsList);
 
-        ContentResolver resolver = getActivity().getContentResolver();
-        Settings.System.putString(resolver, LOCKSCREEN_WIDGETS_KEY, mainWidgets);
-        Settings.System.putString(resolver, LOCKSCREEN_WIDGETS_EXTRAS_KEY, extraWidgets);
+        Context context = getContext();
+        if (context == null) return;
+        ContentResolver resolver = context.getContentResolver();
+        Settings.System.putStringForUser(
+                resolver, LOCKSCREEN_WIDGETS_KEY, mainWidgets, UserHandle.USER_CURRENT);
+        Settings.System.putStringForUser(
+                resolver, LOCKSCREEN_WIDGETS_EXTRAS_KEY, extraWidgets, UserHandle.USER_CURRENT);
     }
 
     private List<String> replaceEmptyWithNone(List<String> inputList) {

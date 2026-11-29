@@ -22,9 +22,11 @@ import android.view.View
 import android.view.ViewGroup
 import android.view.WindowManager
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.fragment.app.DialogFragment
+import androidx.fragment.app.setFragmentResult
 import com.android.settings.R
 import org.expressiveos.settings.fragments.miscellaneous.ExpressiveTheme
 import org.expressiveos.settings.utils.WallpaperColorPickerDialog
@@ -57,10 +59,14 @@ class WallpaperColorPickerDialogFragment : DialogFragment() {
             setContent {
                 ExpressiveTheme {
                     WallpaperColorPickerDialog(
-                        onDismiss = { dismiss() },
+                        onDismiss = { dismissAllowingStateLoss() },
                         onColorSelected = { color ->
+                            setFragmentResult(
+                                REQUEST_KEY,
+                                Bundle().apply { putInt(RESULT_COLOR_ARGB, color.toArgb()) }
+                            )
                             onColorSelected?.invoke(color)
-                            dismiss()
+                            dismissAllowingStateLoss()
                         }
                     )
                 }
@@ -74,6 +80,8 @@ class WallpaperColorPickerDialogFragment : DialogFragment() {
 
     companion object {
         const val TAG = "WallpaperColorPickerDialogFragment"
+        const val REQUEST_KEY = "wallpaper_color_picker_result"
+        const val RESULT_COLOR_ARGB = "color_argb"
 
         fun newInstance(): WallpaperColorPickerDialogFragment {
             return WallpaperColorPickerDialogFragment()

@@ -17,12 +17,15 @@ package com.github.skydoves.colorpicker.compose
 
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.SideEffect
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Canvas
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Paint
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 
 /**
@@ -64,11 +67,19 @@ public fun AlphaSlider(
   initialColor: Color? = null,
 ) {
   val density = LocalDensity.current
-  val paint = alphaTilePaint(
-    with(density) { tileSize.toPx() },
-    tileOddColor,
-    tileEvenColor,
-  )
+  val tileSizePx = with(density) { tileSize.toPx() }
+  val paint = remember(tileSizePx, tileOddColor, tileEvenColor) {
+    alphaTilePaint(
+      tileSizePx,
+      tileOddColor,
+      tileEvenColor,
+    )
+  }
+  val drawBackgroundFn: Canvas.(IntSize) -> Unit = remember(borderRadius, paint) {
+    { size ->
+      drawRoundRect(size, borderRadius.value, paint)
+    }
+  }
 
   SideEffect {
     controller.isAttachedAlphaSlider = true
@@ -86,9 +97,7 @@ public fun AlphaSlider(
     wheelAlpha = wheelAlpha,
     wheelPaint = wheelPaint,
     initialColor = initialColor,
-    drawBackground = {
-      drawRoundRect(it, borderRadius.value, paint)
-    },
+    drawBackground = drawBackgroundFn,
     getValue = { alpha.value },
     setValue = ColorPickerController::setAlpha,
     computeInitial = { it.alpha },

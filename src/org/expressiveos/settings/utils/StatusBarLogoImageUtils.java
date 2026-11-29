@@ -19,6 +19,7 @@ import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.net.Uri;
+import android.os.Environment;
 import android.util.Log;
 
 import java.io.File;
@@ -80,7 +81,7 @@ public class StatusBarLogoImageUtils {
                     ? source
                     : Bitmap.createScaledBitmap(source, width, height, true);
 
-            File directory = new File("/sdcard/ExpressiveOS/" + FEATURE_PATH);
+            File directory = new File(Environment.getExternalStorageDirectory(), "ExpressiveOS/" + FEATURE_PATH);
             if (!directory.exists() && !directory.mkdirs()) {
                 Log.e(TAG, "Failed to create directory: " + directory.getAbsolutePath());
                 return null;

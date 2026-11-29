@@ -67,8 +67,12 @@ class DynamicBar : SettingsPreferenceFragment() {
     }
 
     override fun onDestroy() {
+        settingsObserver?.let { observer ->
+            context?.contentResolver?.unregisterContentObserver(observer)
+        }
+        settingsObserver = null
+        handler.removeCallbacksAndMessages(null)
         super.onDestroy()
-        settingsObserver?.let { resolver.unregisterContentObserver(it) }
     }
 
     private fun setupKeyguardSubPrefs() {
@@ -98,7 +102,7 @@ class DynamicBar : SettingsPreferenceFragment() {
                 val enabled = newValue as Boolean
                 toggleEvent(typeId, enabled)
                 if (typeId == "notification") {
-                    updateCompactNotificationVisibility()
+                    updateCompactNotificationVisibility(enabled)
                 }
                 true
             }
@@ -129,15 +133,17 @@ class DynamicBar : SettingsPreferenceFragment() {
         )
     }
 
-    private fun updateCompactNotificationVisibility() {
+    private fun updateCompactNotificationVisibility(notifEnabled: Boolean? = null) {
         val compactPref = findPreference<Preference>(SETTINGS_KEY_COMPACT_NOTIFICATIONS)
-        val notifPref = findPreference<SwitchPreferenceCompat>("event_notification")
-        compactPref?.isVisible = notifPref?.isChecked == true
+        val visible = notifEnabled
+            ?: (findPreference<SwitchPreferenceCompat>("event_notification")?.isChecked == true)
+        compactPref?.isVisible = visible
     }
 
     private fun registerObserver() {
         settingsObserver = object : ContentObserver(handler) {
             override fun onChange(selfChange: Boolean, uri: Uri?) {
+                if (!isAdded || context == null) return
                 when (uri?.lastPathSegment) {
                     SETTINGS_KEY_EVENTS -> {
                         val disabledEvents = getDisabledEvents()
@@ -195,6 +201,10 @@ class DynamicBar : SettingsPreferenceFragment() {
             )
             Settings.Secure.putIntForUser(
                 resolver, SETTINGS_KEY_BATTERY_CHIP_MODE, 1,
+                UserHandle.USER_CURRENT
+            )
+            Settings.Secure.putStringForUser(
+                resolver, SETTINGS_KEY_EVENTS, "",
                 UserHandle.USER_CURRENT
             )
         }

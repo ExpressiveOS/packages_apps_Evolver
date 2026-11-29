@@ -19,10 +19,9 @@ package org.expressiveos.settings.utils
 import android.app.Service
 import android.app.WallpaperManager
 import android.content.BroadcastReceiver
-import android.content.IntentFilter
-import android.content.Intent
-import android.content.res.Configuration
 import android.content.Context
+import android.content.Intent
+import android.content.IntentFilter
 import android.database.ContentObserver
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
@@ -45,9 +44,8 @@ import java.util.Date
 import java.util.Locale
 import java.util.concurrent.Executors
 
+import kotlin.math.max
 import kotlin.math.roundToInt
-
-import org.expressiveos.settings.utils.PortraitSegmenter
 
 private const val TAG = "WallpaperSubjectExtractorService"
 
@@ -57,6 +55,7 @@ private const val SETTING_DEPTH_ENABLED = "depth_wallpaper_enabled"
 
 private const val DE_PHOTO_FILE = "wallpaper.jpg"
 private const val FILE_PREFIX = "DEPTH_WALLPAPER_SUBJECT"
+private const val MAX_DECODE_DIM = 2048
 
 class WallpaperSubjectExtractorService : Service() {
 
@@ -71,75 +70,89 @@ class WallpaperSubjectExtractorService : Service() {
     }
     @Volatile private var currentGeneration = 0
     private var pendingExtraction: Runnable? = null
-    private var lastScreenW = 0
-    private var lastScreenH = 0
 
     private val DEBOUNCE_DELAY_MS = 500L
 
     private val wallpaperChangedReceiver = object : BroadcastReceiver() {
         override fun onReceive(context: Context?, intent: Intent?) {
-            if (isAutoSubjectEnabled() && isDepthEnabled()) scheduleExtraction()
+            if (isAutoSubjectEnabled() && isDepthEnabled()) {
+                scheduleExtraction()
+            } else {
+                stopIfIdleOrDisabled()
+            }
         }
     }
 
     private val colorsListener =
         WallpaperManager.OnColorsChangedListener { _, which ->
             if (which and (WallpaperManager.FLAG_SYSTEM or WallpaperManager.FLAG_LOCK) != 0) {
-                if (isAutoSubjectEnabled()) scheduleExtraction()
+                if (isAutoSubjectEnabled() && isDepthEnabled()) {
+                    scheduleExtraction()
+                } else {
+                    stopIfIdleOrDisabled()
+                }
             }
         }
 
     private val depthEnabledObserver = object : ContentObserver(handler) {
         override fun onChange(selfChange: Boolean, uri: Uri?) {
-            if (isAutoSubjectEnabled() && isDepthEnabled()) scheduleExtraction()
+            if (isAutoSubjectEnabled() && isDepthEnabled()) {
+                scheduleExtraction()
+            } else {
+                stopIfIdleOrDisabled()
+            }
         }
     }
 
     private val autoSubjectObserver = object : ContentObserver(handler) {
         override fun onChange(selfChange: Boolean, uri: Uri?) {
-            if (isAutoSubjectEnabled() && isDepthEnabled()) scheduleExtraction()
+            if (isAutoSubjectEnabled() && isDepthEnabled()) {
+                scheduleExtraction()
+            } else {
+                stopIfIdleOrDisabled()
+            }
         }
     }
 
     override fun onCreate() {
         super.onCreate()
-        lastScreenW = resources.displayMetrics.widthPixels
-        lastScreenH = resources.displayMetrics.heightPixels
         WallpaperManager.getInstance(this).addOnColorsChangedListener(colorsListener, handler)
         registerReceiver(
             wallpaperChangedReceiver,
             IntentFilter(Intent.ACTION_WALLPAPER_CHANGED),
-            Context.RECEIVER_NOT_EXPORTED)
+            Context.RECEIVER_NOT_EXPORTED,
+        )
         contentResolver.registerContentObserver(
             Settings.System.getUriFor(SETTING_DEPTH_ENABLED), false, depthEnabledObserver)
         contentResolver.registerContentObserver(
             Settings.System.getUriFor(SETTING_AUTO_SUBJECT), false, autoSubjectObserver)
     }
 
-    override fun onConfigurationChanged(newConfig: Configuration) {
-        super.onConfigurationChanged(newConfig)
-        val w = resources.displayMetrics.widthPixels
-        val h = resources.displayMetrics.heightPixels
-        if (w != lastScreenW || h != lastScreenH) {
-            lastScreenW = w; lastScreenH = h
-            if (isAutoSubjectEnabled() && isDepthEnabled()) scheduleExtraction()
-        }
-    }
-
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         if (intent?.action == ACTION_EXTRACT_NOW) {
-            scheduleExtraction(force = true)
+            if (!isDepthEnabled()) {
+                stopSelf(startId)
+                return START_NOT_STICKY
+            }
+            scheduleExtraction(force = true, oneShotStartId = startId)
+            return START_NOT_STICKY
         }
-        return START_STICKY
+        if (!isDepthEnabled() || !isAutoSubjectEnabled()) {
+            stopSelf(startId)
+            return START_NOT_STICKY
+        }
+        return START_NOT_STICKY
     }
 
     override fun onBind(intent: Intent?): IBinder? = null
 
     override fun onDestroy() {
-        WallpaperManager.getInstance(this).removeOnColorsChangedListener(colorsListener)
-        unregisterReceiver(wallpaperChangedReceiver)
-        contentResolver.unregisterContentObserver(depthEnabledObserver)
-        contentResolver.unregisterContentObserver(autoSubjectObserver)
+        runCatching {
+            WallpaperManager.getInstance(this).removeOnColorsChangedListener(colorsListener)
+        }
+        runCatching { unregisterReceiver(wallpaperChangedReceiver) }
+        runCatching { contentResolver.unregisterContentObserver(depthEnabledObserver) }
+        runCatching { contentResolver.unregisterContentObserver(autoSubjectObserver) }
         pendingExtraction?.let { handler.removeCallbacks(it) }
         pendingExtraction = null
         currentGeneration++
@@ -148,12 +161,25 @@ class WallpaperSubjectExtractorService : Service() {
     }
 
     private fun isDepthEnabled() =
-        Settings.System.getInt(contentResolver, SETTING_DEPTH_ENABLED, 0) != 0
+        Settings.System.getIntForUser(
+            contentResolver, SETTING_DEPTH_ENABLED, 0, UserHandle.USER_CURRENT
+        ) != 0
 
     private fun isAutoSubjectEnabled() =
-        Settings.System.getInt(contentResolver, SETTING_AUTO_SUBJECT, 0) != 0
+        Settings.System.getIntForUser(
+            contentResolver, SETTING_AUTO_SUBJECT, 0, UserHandle.USER_CURRENT
+        ) != 0
 
-    private fun scheduleExtraction(force: Boolean = false) {
+    private fun stopIfIdleOrDisabled() {
+        if (!isDepthEnabled() || !isAutoSubjectEnabled()) {
+            pendingExtraction?.let { handler.removeCallbacks(it) }
+            pendingExtraction = null
+            currentGeneration++
+            stopSelf()
+        }
+    }
+
+    private fun scheduleExtraction(force: Boolean = false, oneShotStartId: Int? = null) {
         pendingExtraction?.let { handler.removeCallbacks(it) }
         val gen = ++currentGeneration
         val runnable = Runnable {
@@ -162,8 +188,20 @@ class WallpaperSubjectExtractorService : Service() {
                 if (gen != currentGeneration) return@execute
                 try {
                     runExtraction(force, gen)
-                } catch (e: Exception) {
-                    Log.e(TAG, "Extraction threw unexpected exception", e)
+                } catch (t: Throwable) {
+                    Log.e(TAG, "Extraction failed", t)
+                } finally {
+                    handler.post {
+                        if (gen == currentGeneration &&
+                            (!isDepthEnabled() || !isAutoSubjectEnabled())
+                        ) {
+                            if (oneShotStartId != null) {
+                                stopSelf(oneShotStartId)
+                            } else {
+                                stopSelf()
+                            }
+                        }
+                    }
                 }
             }
         }
@@ -278,50 +316,107 @@ class WallpaperSubjectExtractorService : Service() {
             }
 
             file.absolutePath
-        } catch (e: Exception) {
-            Log.e(TAG, "saveForeground exception", e)
+        } catch (t: Throwable) {
+            Log.e(TAG, "saveForeground failed", t)
             file?.delete()
             null
         }
     }
 
+    private fun targetDecodeBounds(): Pair<Int, Int> {
+        val wm = getSystemService(WindowManager::class.java)
+        val maxBounds = wm?.maximumWindowMetrics?.bounds
+        val dm = resources.displayMetrics
+        val rawW = maxBounds?.width() ?: dm.widthPixels
+        val rawH = maxBounds?.height() ?: dm.heightPixels
+        val portraitW = minOf(rawW, rawH).coerceIn(720, MAX_DECODE_DIM)
+        val portraitH = maxOf(rawW, rawH).coerceIn(1280, MAX_DECODE_DIM)
+        return portraitW to portraitH
+    }
+
+    private fun calculateInSampleSize(outW: Int, outH: Int, reqW: Int, reqH: Int): Int {
+        var inSampleSize = 1
+        if (outW <= 0 || outH <= 0) return 1
+        while (outW / inSampleSize > reqW || outH / inSampleSize > reqH) {
+            inSampleSize *= 2
+        }
+        return inSampleSize
+    }
+
+    private fun decodeFileBounded(path: String, reqW: Int, reqH: Int): Bitmap? {
+        val boundsOpts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        BitmapFactory.decodeFile(path, boundsOpts)
+        if (boundsOpts.outWidth <= 0 || boundsOpts.outHeight <= 0) return null
+        val decodeOpts = BitmapFactory.Options().apply {
+            inSampleSize = calculateInSampleSize(boundsOpts.outWidth, boundsOpts.outHeight, reqW, reqH)
+            inPreferredConfig = Bitmap.Config.ARGB_8888
+        }
+        return BitmapFactory.decodeFile(path, decodeOpts)
+    }
+
     private fun loadWallpaperBitmap(wm: WallpaperManager, isLive: Boolean): Bitmap? {
+        val (reqW, reqH) = targetDecodeBounds()
         if (isLive) {
-            loadFromDeStorage()?.let { return it }
+            loadFromDeStorage(reqW, reqH)?.let { return it }
         }
 
         try {
-            wm.getWallpaperFile(WallpaperManager.FLAG_LOCK)?.use { pfd ->
-                val bmp = BitmapFactory.decodeFileDescriptor(pfd.fileDescriptor)
-                if (bmp != null) return bmp
+            val boundsOpts = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+            val hasBounds = wm.getWallpaperFile(WallpaperManager.FLAG_LOCK)?.use { pfd ->
+                BitmapFactory.decodeFileDescriptor(pfd.fileDescriptor, null, boundsOpts)
+                boundsOpts.outWidth > 0 && boundsOpts.outHeight > 0
+            } ?: false
+            if (hasBounds) {
+                val decodeOpts = BitmapFactory.Options().apply {
+                    inSampleSize = calculateInSampleSize(
+                        boundsOpts.outWidth, boundsOpts.outHeight, reqW, reqH
+                    )
+                    inPreferredConfig = Bitmap.Config.ARGB_8888
+                }
+                wm.getWallpaperFile(WallpaperManager.FLAG_LOCK)?.use { pfd ->
+                    val bmp = BitmapFactory.decodeFileDescriptor(pfd.fileDescriptor, null, decodeOpts)
+                    if (bmp != null) return bmp
+                }
             }
-        } catch (e: Exception) {
-            Log.w(TAG, "Lock wallpaper load failed", e)
+        } catch (t: Throwable) {
+            Log.w(TAG, "Lock wallpaper load failed", t)
         }
 
         try {
             val drawable = wm.drawable
             if (drawable is BitmapDrawable && drawable.bitmap != null) {
-                return drawable.bitmap.copy(Bitmap.Config.ARGB_8888, false)
+                val src = drawable.bitmap
+                val maxSide = max(src.width, src.height)
+                return if (maxSide > MAX_DECODE_DIM) {
+                    val scale = MAX_DECODE_DIM.toFloat() / maxSide
+                    Bitmap.createScaledBitmap(
+                        src,
+                        (src.width * scale).roundToInt().coerceAtLeast(1),
+                        (src.height * scale).roundToInt().coerceAtLeast(1),
+                        true,
+                    )
+                } else {
+                    src.copy(Bitmap.Config.ARGB_8888, false)
+                }
             }
-        } catch (e: Exception) {
-            Log.w(TAG, "WM drawable load failed", e)
+        } catch (t: Throwable) {
+            Log.w(TAG, "WM drawable load failed", t)
         }
 
         if (!isLive) {
-            loadFromDeStorage()?.let { return it }
+            loadFromDeStorage(reqW, reqH)?.let { return it }
         }
 
         Log.e(TAG, "All wallpaper loading strategies failed")
         return null
     }
 
-    private fun loadFromDeStorage(): Bitmap? {
+    private fun loadFromDeStorage(reqW: Int, reqH: Int): Bitmap? {
         return try {
             val file = File(createDeviceProtectedStorageContext().filesDir, DE_PHOTO_FILE)
-            if (file.exists()) BitmapFactory.decodeFile(file.absolutePath) else null
-        } catch (e: Exception) {
-            Log.w(TAG, "DE storage load failed", e)
+            if (file.exists()) decodeFileBounded(file.absolutePath, reqW, reqH) else null
+        } catch (t: Throwable) {
+            Log.w(TAG, "DE storage load failed", t)
             null
         }
     }
@@ -330,8 +425,11 @@ class WallpaperSubjectExtractorService : Service() {
         val wm = getSystemService(WindowManager::class.java)
         val maxBounds = wm?.maximumWindowMetrics?.bounds
         val dm = resources.displayMetrics
-        val dstW = maxBounds?.width() ?: dm.widthPixels
-        val dstH = maxBounds?.height() ?: dm.heightPixels
+        val rawW = maxBounds?.width() ?: dm.widthPixels
+        val rawH = maxBounds?.height() ?: dm.heightPixels
+        // Lockscreen depth wallpaper always targets portrait orientation regardless of transient rotation.
+        val dstW = minOf(rawW, rawH)
+        val dstH = maxOf(rawW, rawH)
 
         val srcW = bitmap.width; val srcH = bitmap.height
         val fullRect = Rect(0, 0, srcW, srcH)
@@ -360,8 +458,8 @@ class WallpaperSubjectExtractorService : Service() {
                 Bitmap.createBitmap(bitmap, cropRect.left, cropRect.top, cropRect.width(), cropRect.height()),
                 cropRect
             )
-        } catch (e: Exception) {
-            Log.w(TAG, "Center-crop failed", e)
+        } catch (t: Throwable) {
+            Log.w(TAG, "Center-crop failed", t)
             Pair(bitmap, fullRect)
         }
     }

@@ -21,7 +21,9 @@ import android.os.Bundle;
 import android.os.Environment;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.UserHandle;
 import android.provider.Settings;
+import android.util.Log;
 
 import androidx.preference.ListPreference;
 import androidx.preference.Preference;
@@ -37,6 +39,9 @@ import com.android.settingslib.search.SearchIndexable;
 import org.expressiveos.settings.preferences.SystemSettingMainSwitchPreference;
 
 import java.io.File;
+import java.util.Locale;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 import org.expressiveos.settings.preferences.ExpressiveDialogs;
 import org.expressiveos.settings.preferences.SystemSettingListPreference;
@@ -77,11 +82,13 @@ public class LockGlympsSettings extends SettingsPreferenceFragment
     private Preference mFolderInfoPreference;
 
     private Handler mHandler;
+    private ExecutorService mIoExecutor;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         mHandler = new Handler(Looper.getMainLooper());
+        mIoExecutor = Executors.newSingleThreadExecutor(r -> new Thread(r, "LockGlympsIO"));
     }
 
     @Override
@@ -164,44 +171,71 @@ public class LockGlympsSettings extends SettingsPreferenceFragment
         String key = preference.getKey();
 
         if (KEY_ENABLE.equals(key)) {
+            if (!(newValue instanceof Boolean)) return false;
             boolean enabled = (Boolean) newValue;
+            Settings.System.putIntForUser(
+                    context.getContentResolver(),
+                    KEY_ENABLE,
+                    enabled ? 1 : 0,
+                    UserHandle.USER_CURRENT);
 
             Intent serviceIntent = new Intent();
             serviceIntent.setClassName("com.android.systemui",
                 "com.android.systemui.lockglymps.LockGlympsService");
 
-            if (enabled) {
-                context.startService(serviceIntent);
-            } else {
-                context.stopService(serviceIntent);
+            try {
+                if (enabled) {
+                    context.startService(serviceIntent);
+                } else {
+                    context.stopService(serviceIntent);
+                }
+            } catch (Exception e) {
+                Log.w(TAG, "Failed to update LockGlympsService state", e);
             }
 
             SystemUtils.showSystemUiRestartDialog(context);
             return true;
 
         } else if (KEY_SOURCE.equals(key)) {
-            updateSourceDependentPrefs((String) newValue);
+            String value = String.valueOf(newValue);
+            Settings.System.putStringForUser(
+                    context.getContentResolver(), KEY_SOURCE, value, UserHandle.USER_CURRENT);
+            updateSourceDependentPrefs(value);
             notifyServiceToRefresh(context);
             SystemUtils.showSystemUiRestartDialog(context);
             return true;
 
         } else if (KEY_WALLPAPER_TARGET.equals(key)) {
+            Settings.System.putStringForUser(
+                    context.getContentResolver(), KEY_WALLPAPER_TARGET,
+                    String.valueOf(newValue), UserHandle.USER_CURRENT);
             notifyServiceToRefresh(context);
             schedulePreviewRefresh();
             SystemUtils.showSystemUiRestartDialog(context);
             return true;
 
         } else if (KEY_CHANGE_ON.equals(key)) {
-            updateTimerVisibility((String) newValue);
+            String value = String.valueOf(newValue);
+            Settings.System.putStringForUser(
+                    context.getContentResolver(), KEY_CHANGE_ON, value, UserHandle.USER_CURRENT);
+            updateTimerVisibility(value);
             notifyServiceToRefresh(context);
             SystemUtils.showSystemUiRestartDialog(context);
             return true;
 
         } else if (KEY_TIMER_INTERVAL.equals(key)) {
+            Settings.System.putStringForUser(
+                    context.getContentResolver(), KEY_TIMER_INTERVAL,
+                    String.valueOf(newValue), UserHandle.USER_CURRENT);
             notifyServiceToRefresh(context);
             return true;
         }
 
+        if (key != null && newValue != null) {
+            Settings.System.putStringForUser(
+                    context.getContentResolver(), key, String.valueOf(newValue),
+                    UserHandle.USER_CURRENT);
+        }
         notifyServiceToRefresh(context);
         return true;
     }
@@ -252,70 +286,95 @@ public class LockGlympsSettings extends SettingsPreferenceFragment
         }
     }
 
+    private static int countWallpapersInDir(File storageDir) {
+        File[] files = storageDir.listFiles((dir, name) -> {
+            String lower = name.toLowerCase(Locale.ROOT);
+            return lower.endsWith(".jpg") || lower.endsWith(".jpeg") ||
+                   lower.endsWith(".png") || lower.endsWith(".webp");
+        });
+        return (files != null) ? files.length : 0;
+    }
+
     private void updateFolderInfo() {
-        if (mFolderInfoPreference == null) return;
+        if (mFolderInfoPreference == null || mIoExecutor == null || mIoExecutor.isShutdown()) return;
 
-        File storageDir = new File(Environment.getExternalStorageDirectory(), STORAGE_FOLDER);
-
-        if (!storageDir.exists()) {
-            mFolderInfoPreference.setSummary(R.string.lock_glymps_folder_not_found);
-        } else {
-            File[] files = storageDir.listFiles((dir, name) -> {
-                String lower = name.toLowerCase();
-                return lower.endsWith(".jpg") || lower.endsWith(".jpeg") ||
-                       lower.endsWith(".png") || lower.endsWith(".webp");
-            });
-
-            int count = (files != null) ? files.length : 0;
-            mFolderInfoPreference.setSummary(getString(R.string.lock_glymps_wallpapers_found, count, storageDir.getPath()));
-        }
+        mIoExecutor.execute(() -> {
+            File storageDir = new File(Environment.getExternalStorageDirectory(), STORAGE_FOLDER);
+            final boolean exists = storageDir.exists();
+            final int count = exists ? countWallpapersInDir(storageDir) : 0;
+            final String path = storageDir.getPath();
+            Handler handler = mHandler;
+            if (handler != null) {
+                handler.post(() -> {
+                    if (!isAdded() || mFolderInfoPreference == null) return;
+                    if (!exists) {
+                        mFolderInfoPreference.setSummary(R.string.lock_glymps_folder_not_found);
+                    } else {
+                        mFolderInfoPreference.setSummary(
+                                getString(R.string.lock_glymps_wallpapers_found, count, path));
+                    }
+                });
+            }
+        });
     }
 
     private void showFolderInfo() {
-        Context context = getActivity();
-        if (context == null) return;
+        if (mIoExecutor == null || mIoExecutor.isShutdown()) return;
+        final String title = getString(R.string.lock_glymps_folder_dialog_title);
 
-        File storageDir = new File(Environment.getExternalStorageDirectory(), STORAGE_FOLDER);
-        String title = getString(R.string.lock_glymps_folder_dialog_title);
-
-        if (!storageDir.exists()) {
-            ExpressiveDialogs.showConfirmDialog(
-                context,
-                title,
-                getString(R.string.lock_glymps_folder_missing_message, storageDir.getPath()),
-                getString(R.string.lock_glymps_folder_create),
-                getString(R.string.menu_cancel),
-                true,
-                () -> {
-                    if (storageDir.mkdirs()) {
-                        android.widget.Toast.makeText(context,
-                            getString(R.string.lock_glymps_folder_created, storageDir.getPath()),
-                            android.widget.Toast.LENGTH_LONG).show();
-                        updateFolderInfo();
-                    } else {
-                        android.widget.Toast.makeText(context,
-                            R.string.lock_glymps_folder_create_failed,
-                            android.widget.Toast.LENGTH_SHORT).show();
-                    }
-                });
-        } else {
-            File[] files = storageDir.listFiles((dir, name) -> {
-                String lower = name.toLowerCase();
-                return lower.endsWith(".jpg") || lower.endsWith(".jpeg") ||
-                       lower.endsWith(".png") || lower.endsWith(".webp");
+        mIoExecutor.execute(() -> {
+            File storageDir = new File(Environment.getExternalStorageDirectory(), STORAGE_FOLDER);
+            final boolean exists = storageDir.exists();
+            final int count = exists ? countWallpapersInDir(storageDir) : 0;
+            final String path = storageDir.getPath();
+            Handler handler = mHandler;
+            if (handler == null) return;
+            handler.post(() -> {
+                Context context = getActivity();
+                if (!isAdded() || context == null) return;
+                if (!exists) {
+                    ExpressiveDialogs.showConfirmDialog(
+                        context,
+                        title,
+                        getString(R.string.lock_glymps_folder_missing_message, path),
+                        getString(R.string.lock_glymps_folder_create),
+                        getString(R.string.menu_cancel),
+                        true,
+                        () -> {
+                            ExecutorService exec = mIoExecutor;
+                            if (exec == null || exec.isShutdown()) return;
+                            exec.execute(() -> {
+                                final boolean created = storageDir.mkdirs();
+                                Handler h = mHandler;
+                                if (h == null) return;
+                                h.post(() -> {
+                                    Context ctx = getActivity();
+                                    if (!isAdded() || ctx == null) return;
+                                    if (created) {
+                                        android.widget.Toast.makeText(ctx,
+                                            getString(R.string.lock_glymps_folder_created, path),
+                                            android.widget.Toast.LENGTH_LONG).show();
+                                        updateFolderInfo();
+                                    } else {
+                                        android.widget.Toast.makeText(ctx,
+                                            R.string.lock_glymps_folder_create_failed,
+                                            android.widget.Toast.LENGTH_SHORT).show();
+                                    }
+                                });
+                            });
+                        });
+                } else {
+                    ExpressiveDialogs.showConfirmDialog(
+                        context,
+                        title,
+                        getString(R.string.lock_glymps_folder_info_message, path, count),
+                        getString(android.R.string.ok),
+                        null,
+                        true,
+                        null);
+                }
             });
-
-            int count = (files != null) ? files.length : 0;
-
-            ExpressiveDialogs.showConfirmDialog(
-                context,
-                title,
-                getString(R.string.lock_glymps_folder_info_message, storageDir.getPath(), count),
-                getString(android.R.string.ok),
-                null,
-                true,
-                null);
-        }
+        });
     }
 
     private void notifyServiceToRefresh(Context context) {
@@ -323,15 +382,19 @@ public class LockGlympsSettings extends SettingsPreferenceFragment
         serviceIntent.setClassName("com.android.systemui",
             "com.android.systemui.lockglymps.LockGlympsService");
         serviceIntent.setAction("REFRESH_SETTINGS");
-        context.startService(serviceIntent);
+        try {
+            context.startService(serviceIntent);
+        } catch (Exception e) {
+            Log.w(TAG, "Failed to notify LockGlympsService to refresh", e);
+        }
     }
 
     private void showCustomUrlsDialog() {
         Context context = getActivity();
         if (context == null) return;
 
-        String urls = Settings.System.getString(context.getContentResolver(),
-            "lock_glymps_custom_urls");
+        String urls = Settings.System.getStringForUser(context.getContentResolver(),
+            "lock_glymps_custom_urls", UserHandle.USER_CURRENT);
 
         ExpressiveDialogs.showTextInputDialog(
             context,
@@ -356,8 +419,8 @@ public class LockGlympsSettings extends SettingsPreferenceFragment
                     }
                 }
 
-                Settings.System.putString(context.getContentResolver(),
-                    "lock_glymps_custom_urls", sb.toString());
+                Settings.System.putStringForUser(context.getContentResolver(),
+                    "lock_glymps_custom_urls", sb.toString(), UserHandle.USER_CURRENT);
 
                 notifyServiceToRefresh(context);
 
@@ -383,7 +446,11 @@ public class LockGlympsSettings extends SettingsPreferenceFragment
                 intent.setClassName("com.android.systemui",
                     "com.android.systemui.lockglymps.LockGlympsService");
                 intent.setAction("CLEAR_CACHE");
-                context.startService(intent);
+                try {
+                    context.startService(intent);
+                } catch (Exception e) {
+                    Log.w(TAG, "Failed to request LockGlympsService cache clear", e);
+                }
 
                 android.widget.Toast.makeText(context,
                     R.string.lock_glymps_cache_cleared,
@@ -395,11 +462,15 @@ public class LockGlympsSettings extends SettingsPreferenceFragment
 
     @Override
     public void onDestroy() {
-        super.onDestroy();
+        if (mIoExecutor != null) {
+            mIoExecutor.shutdownNow();
+            mIoExecutor = null;
+        }
         if (mHandler != null) {
             mHandler.removeCallbacksAndMessages(null);
             mHandler = null;
         }
+        super.onDestroy();
     }
     
     @Override

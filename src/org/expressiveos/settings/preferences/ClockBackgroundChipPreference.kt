@@ -91,7 +91,9 @@ class ClockBackgroundChipPreference @JvmOverloads constructor(
                     position,
                     UserHandle.USER_CURRENT
                 )
-                summary = labelForIndex(position).orEmpty()
+                if (onPreferenceChangeListener == null) {
+                    summary = labelForIndex(position).orEmpty()
+                }
             }
             true
         }

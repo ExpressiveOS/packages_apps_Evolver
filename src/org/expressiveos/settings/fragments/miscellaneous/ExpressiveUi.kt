@@ -46,11 +46,16 @@ import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.PhoneAndroid
 import androidx.compose.ui.text.input.VisualTransformation
 import android.animation.ValueAnimator
+import android.database.ContentObserver
 import android.graphics.Typeface
+import android.os.Handler
+import android.os.Looper
 import android.provider.Settings
 import android.view.HapticFeedbackConstants
 import androidx.compose.material3.Typography
+import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.remember
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.text.TextStyle
@@ -110,6 +115,7 @@ import com.android.settingslib.spa.framework.theme.SettingsRadius
 import com.android.settingslib.spa.framework.theme.SettingsShape
 import com.android.settingslib.spa.framework.theme.SettingsTheme
 import com.android.settingslib.spa.framework.theme.SettingsSpace
+import com.android.settingslib.spa.framework.theme.settingsCardBackground
 import com.android.settingslib.spa.widget.dialog.getDialogWidth
 import com.android.settingslib.spa.widget.ui.CategoryTitle
 
@@ -283,7 +289,25 @@ private fun currentExpressiveRowShapes(): ListItemShapes =
  * manual springs or continuous morphs check this so reduced-motion users get instant transitions.
  */
 @Composable
-fun rememberAnimatorsEnabled(): Boolean = remember { ValueAnimator.areAnimatorsEnabled() }
+fun rememberAnimatorsEnabled(): Boolean {
+    val context = LocalContext.current
+    var enabled by remember { mutableStateOf(ValueAnimator.areAnimatorsEnabled()) }
+    DisposableEffect(context) {
+        val resolver = context.contentResolver
+        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) {
+                enabled = ValueAnimator.areAnimatorsEnabled()
+            }
+        }
+        val uri = Settings.Global.getUriFor(Settings.Global.ANIMATOR_DURATION_SCALE)
+        runCatching { resolver.registerContentObserver(uri, false, observer) }
+        enabled = ValueAnimator.areAnimatorsEnabled()
+        onDispose {
+            runCatching { resolver.unregisterContentObserver(observer) }
+        }
+    }
+    return enabled
+}
 
 fun areAnimatorsEnabled(): Boolean = ValueAnimator.areAnimatorsEnabled()
 
@@ -438,7 +462,7 @@ private fun ExpressiveListItem(
     headline: @Composable () -> Unit,
 ) {
     val shapes = currentExpressiveRowShapes()
-    val container = MaterialTheme.colorScheme.surfaceBright
+    val container = MaterialTheme.colorScheme.settingsCardBackground
     val trailingFrame: (@Composable () -> Unit)? = trailing?.let { t ->
         { ExpressiveTrailingFrame(t) }
     }
@@ -707,7 +731,12 @@ fun ExpressivePrimaryAction(
             Icon(icon, contentDescription = null, modifier = Modifier.size(iconSize))
         }
         Spacer(Modifier.width(ButtonDefaults.iconSpacingFor(height)))
-        Text(text = text, style = MaterialTheme.typography.titleMedium, maxLines = 1)
+        Text(
+            text = text,
+            style = MaterialTheme.typography.titleMedium,
+            maxLines = 2,
+            overflow = TextOverflow.Ellipsis,
+        )
     }
 }
 
@@ -730,60 +759,77 @@ fun ExpressiveActionRow(
     modifier: Modifier = Modifier,
     inset: Boolean = true,
 ) {
-    Row(
-        modifier = modifier
-            .then(if (inset) Modifier.expressiveInset() else Modifier)
-            .fillMaxWidth(),
-        horizontalArrangement = Arrangement.spacedBy(SettingsSpace.extraSmall4),
-    ) {
-        actions.forEach { action ->
-            val checked = action.selected
-            val iconSize = ButtonDefaults.iconSizeFor(ButtonDefaults.MinHeight)
-            val iconSpacing = ButtonDefaults.iconSpacingFor(ButtonDefaults.MinHeight)
-            val label: @Composable RowScope.() -> Unit = {
-                Icon(
-                    imageVector = if (checked == true) Icons.Rounded.Check else action.icon,
-                    contentDescription = null,
-                    modifier = Modifier.size(iconSize),
-                )
-                Spacer(Modifier.width(iconSpacing))
-                Text(
-                    text = action.text,
-                    style = MaterialTheme.typography.labelLarge,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
+    val stackVertically = LocalConfiguration.current.fontScale > 1.3f && actions.size >= 2
+    val containerModifier = modifier
+        .then(if (inset) Modifier.expressiveInset() else Modifier)
+        .fillMaxWidth()
+
+    @Composable
+    fun ActionButton(action: ExpressiveAction, buttonModifier: Modifier) {
+        val checked = action.selected
+        val iconSize = ButtonDefaults.iconSizeFor(ButtonDefaults.MinHeight)
+        val iconSpacing = ButtonDefaults.iconSpacingFor(ButtonDefaults.MinHeight)
+        val label: @Composable RowScope.() -> Unit = {
+            Icon(
+                imageVector = if (checked == true) Icons.Rounded.Check else action.icon,
+                contentDescription = null,
+                modifier = Modifier.size(iconSize),
+            )
+            Spacer(Modifier.width(iconSpacing))
+            Text(
+                text = action.text,
+                style = MaterialTheme.typography.labelLarge,
+                maxLines = if (stackVertically) 2 else 1,
+                overflow = TextOverflow.Ellipsis,
+            )
+        }
+        if (checked != null) {
+            val shapes = ToggleButtonDefaults.shapes()
+            TonalToggleButton(
+                checked = checked,
+                onCheckedChange = { action.onClick() },
+                enabled = action.enabled,
+                modifier = buttonModifier
+                    .insetFocusRing(if (checked) shapes.checkedShape else shapes.shape)
+                    .heightIn(min = 48.dp),
+                shapes = shapes,
+                colors = ToggleButtonDefaults.tonalToggleButtonColors(
+                    checkedContainerColor = MaterialTheme.colorScheme.primaryContainer,
+                    checkedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
+                ),
+                contentPadding = PaddingValues(horizontal = SettingsSpace.extraSmall6),
+                content = label,
+            )
+        } else {
+            FilledTonalButton(
+                onClick = action.onClick,
+                enabled = action.enabled,
+                modifier = buttonModifier
+                    .insetFocusRing(SettingsShape.CornerFull)
+                    .heightIn(min = 48.dp),
+                shapes = expressiveButtonShapes(),
+                contentPadding = PaddingValues(horizontal = SettingsSpace.extraSmall6),
+                content = label,
+            )
+        }
+    }
+
+    if (stackVertically) {
+        Column(
+            modifier = containerModifier,
+            verticalArrangement = Arrangement.spacedBy(SettingsSpace.extraSmall2),
+        ) {
+            actions.forEach { action ->
+                ActionButton(action, Modifier.fillMaxWidth())
             }
-            if (checked != null) {
-                val shapes = ToggleButtonDefaults.shapes()
-                TonalToggleButton(
-                    checked = checked,
-                    onCheckedChange = { action.onClick() },
-                    enabled = action.enabled,
-                    modifier = Modifier
-                        .weight(1f)
-                        .insetFocusRing(if (checked) shapes.checkedShape else shapes.shape)
-                        .heightIn(min = 48.dp),
-                    shapes = shapes,
-                    colors = ToggleButtonDefaults.tonalToggleButtonColors(
-                        checkedContainerColor = MaterialTheme.colorScheme.primaryContainer,
-                        checkedContentColor = MaterialTheme.colorScheme.onPrimaryContainer,
-                    ),
-                    contentPadding = PaddingValues(horizontal = SettingsSpace.extraSmall6),
-                    content = label,
-                )
-            } else {
-                FilledTonalButton(
-                    onClick = action.onClick,
-                    enabled = action.enabled,
-                    modifier = Modifier
-                        .weight(1f)
-                        .insetFocusRing(SettingsShape.CornerFull)
-                        .heightIn(min = 48.dp),
-                    shapes = expressiveButtonShapes(),
-                    contentPadding = PaddingValues(horizontal = SettingsSpace.extraSmall6),
-                    content = label,
-                )
+        }
+    } else {
+        Row(
+            modifier = containerModifier,
+            horizontalArrangement = Arrangement.spacedBy(SettingsSpace.extraSmall4),
+        ) {
+            actions.forEach { action ->
+                ActionButton(action, Modifier.weight(1f))
             }
         }
     }

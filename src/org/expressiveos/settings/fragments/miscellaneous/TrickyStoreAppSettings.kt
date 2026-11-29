@@ -67,8 +67,10 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.platform.ComposeView
+import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.res.stringResource
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.android.internal.logging.nano.MetricsProto
 import com.android.settings.R
@@ -257,6 +259,8 @@ private fun TrickyStoreAppSettingsContent(
     var showSystemApps by remember { mutableStateOf(false) }
     var isLoading by remember { mutableStateOf(true) }
     val allApps = remember { mutableStateListOf<TrickyAppState>() }
+    var preservedTargets by remember { mutableStateOf<Map<String, TargetMode>>(emptyMap()) }
+    var isTeeBroken by remember { mutableStateOf(false) }
 
     fun loadTargetMap(): Map<String, TargetMode> =
         TrickyStoreAppSettings.parseTargetList(
@@ -265,15 +269,35 @@ private fun TrickyStoreAppSettingsContent(
             ),
         )
 
-    fun saveTargets() {
-        val lines = allApps
-            .filter { it.entry.isSelected }
-            .map { it.entry.packageName + it.mode.symbol }
+    fun buildTargetLines(
+        appsSnapshot: List<TrickyAppState>,
+        preserved: Map<String, TargetMode>,
+    ): List<String> {
+        val merged = LinkedHashMap<String, TargetMode>(preserved)
+        appsSnapshot.forEach { state ->
+            if (state.entry.isSelected) {
+                merged[state.entry.packageName] = state.mode
+            } else {
+                merged.remove(state.entry.packageName)
+            }
+        }
+        return merged.map { (pkg, mode) -> pkg + mode.symbol }
+    }
+
+    fun writeTargetLines(lines: List<String>) {
         Settings.Secure.putString(
             context.contentResolver,
             TrickyStoreAppSettings.TARGET_KEY,
             lines.joinToString("\n"),
         )
+    }
+
+    LaunchedEffect(Unit) {
+        isTeeBroken = withContext(Dispatchers.IO) {
+            runCatching {
+                android.security.trickystore.TrickyStoreService.getInstance().isTeeBroken()
+            }.getOrDefault(false)
+        }
     }
 
     LaunchedEffect(showSystemApps) {
@@ -308,19 +332,19 @@ private fun TrickyStoreAppSettingsContent(
                 },
             )
 
-            // Prune stale entries (uninstalled apps), keeping protected defaults
+            // Prune stale entries (uninstalled non-default apps), preserving defaults and
+            // installed targets hidden by the current filter.
             val installedPackages = installed.map { it.packageName }.toSet()
             val cleanedTargetMap = targetMap.filterKeys {
-                it in installedPackages || it in TrickyStoreAppSettings.DEFAULT_TARGETS
+                it in installedPackages ||
+                    it in TrickyStoreAppSettings.DEFAULT_TARGETS ||
+                    it in TrickyStoreAppSettings.DEFAULT_TARGET_MODES ||
+                    isInstalled(pm, it)
             }
             if (cleanedTargetMap.size != targetMap.size) {
-                val lines = cleanedTargetMap.map { (pkg, mode) -> pkg + mode.symbol }
-                Settings.Secure.putString(
-                    context.contentResolver,
-                    TrickyStoreAppSettings.TARGET_KEY,
-                    lines.joinToString("\n"),
-                )
+                writeTargetLines(cleanedTargetMap.map { (pkg, mode) -> pkg + mode.symbol })
             }
+            val hiddenPreserved = cleanedTargetMap.filterKeys { it !in installedPackages }
 
             val mappedApps = installed
                 .sortedWith(targetedFirstComparator(pm, targeted))
@@ -340,6 +364,7 @@ private fun TrickyStoreAppSettingsContent(
             withContext(Dispatchers.Main) {
                 allApps.clear()
                 allApps.addAll(mappedApps)
+                preservedTargets = hiddenPreserved
                 isLoading = false
             }
         }
@@ -404,7 +429,8 @@ private fun TrickyStoreAppSettingsContent(
                             allApps[i] = allApps[i].copy(
                                 entry = allApps[i].entry.copy(isSelected = true))
                     }
-                    scope.launch(Dispatchers.IO) { saveTargets() }
+                    val lines = buildTargetLines(allApps.toList(), preservedTargets)
+                    scope.launch(Dispatchers.IO) { writeTargetLines(lines) }
                 },
                 onReset = {
                     val previouslySelected = allApps
@@ -424,6 +450,17 @@ private fun TrickyStoreAppSettingsContent(
                         )
                     }
 
+                    val shownPackages = allApps.map { it.entry.packageName }.toSet()
+                    val defaultPreserved = LinkedHashMap<String, TargetMode>().apply {
+                        TrickyStoreAppSettings.DEFAULT_TARGETS.forEach { pkg ->
+                            if (pkg !in shownPackages) put(pkg, TargetMode.AUTO)
+                        }
+                        TrickyStoreAppSettings.DEFAULT_TARGET_MODES.forEach { (pkg, mode) ->
+                            if (pkg !in shownPackages) put(pkg, mode)
+                        }
+                    }
+                    preservedTargets = defaultPreserved
+
                     val newSelected = allApps
                         .filter { it.entry.isSelected }
                         .map { it.entry.packageName }
@@ -432,9 +469,10 @@ private fun TrickyStoreAppSettingsContent(
                     // Kill anything that was added or removed by the reset
                     val toKill = (previouslySelected + newSelected) -
                         previouslySelected.intersect(newSelected)
+                    val lines = buildTargetLines(allApps.toList(), defaultPreserved)
 
                     scope.launch(Dispatchers.IO) {
-                        saveTargets()
+                        writeTargetLines(lines)
                         killPackages(activityManager, toKill)
                     }
                 },
@@ -457,8 +495,9 @@ private fun TrickyStoreAppSettingsContent(
                                         .TrickyStoreService.getInstance().isTeeBroken()
                                 }.getOrDefault(false)
     
-                                var addedCount = 0
-                                withContext(Dispatchers.Main) {
+                                val (addedCount, lines) = withContext(Dispatchers.Main) {
+                                    isTeeBroken = teeBroken
+                                    var count = 0
                                     allApps.indices.forEach { i ->
                                         val state = allApps[i]
                                         if (!state.entry.isSelected && !state.entry.isSystem) {
@@ -473,11 +512,12 @@ private fun TrickyStoreAppSettingsContent(
                                                 entry = state.entry.copy(isSelected = true),
                                                 mode = mode,
                                             )
-                                            addedCount++
+                                            count++
                                         }
                                     }
+                                    count to buildTargetLines(allApps.toList(), preservedTargets)
                                 }
-                                saveTargets()
+                                writeTargetLines(lines)
                                 withContext(Dispatchers.Main) {
                                     val msg = context.resources.getQuantityString(
                                         R.plurals.ts_added_installed_count,
@@ -527,24 +567,22 @@ private fun TrickyStoreAppSettingsContent(
                             checked = state.entry.isSelected,
                             shapes = ListItemDefaults.segmentedShapes(index = index, count = filteredApps.size),
                             onToggle = { nowEnabled ->
+                                if (isLoading) return@AppPickerItem
                                 val i = allApps.indexOfFirst {
                                     it.entry.packageName == state.entry.packageName }
                                 if (i >= 0) {
-                                    val teeBroken = runCatching {
-                                        android.security.trickystore
-                                            .TrickyStoreService.getInstance().isTeeBroken()
-                                    }.getOrDefault(false)
                                     val defaultMode = when {
                                         !nowEnabled -> allApps[i].mode
-                                        teeBroken -> TargetMode.LEAF_HACK
+                                        isTeeBroken -> TargetMode.LEAF_HACK
                                         else -> allApps[i].mode
                                     }
                                     allApps[i] = allApps[i].copy(
                                         entry = allApps[i].entry.copy(isSelected = nowEnabled),
                                         mode = defaultMode,
                                     )
+                                    val lines = buildTargetLines(allApps.toList(), preservedTargets)
                                     scope.launch(Dispatchers.IO) {
-                                        saveTargets()
+                                        writeTargetLines(lines)
                                         if (!nowEnabled) {
                                             killPackages(
                                                 activityManager,
@@ -567,68 +605,84 @@ private fun TrickyStoreAppSettingsContent(
                                                shrinkVertically(
                                                    MaterialTheme.motionScheme.fastSpatialSpec()),
                                     ) {
-                                        Column {
-                                            Spacer(modifier = Modifier.height(SettingsSpace.extraSmall4))
-                                            Row(
-                                                modifier = Modifier.fillMaxWidth(),
-                                                horizontalArrangement = Arrangement.spacedBy(
-                                                    ButtonGroupDefaults.ConnectedSpaceBetween),
-                                            ) {
-                                                val modes = TargetMode.entries
-                                                modes.forEachIndexed { modeIndex, mode ->
-                                                    val modeShapes = when (modeIndex) {
-                                                        0 -> ButtonGroupDefaults
-                                                            .connectedLeadingButtonShapes()
-                                                        modes.lastIndex -> ButtonGroupDefaults
-                                                            .connectedTrailingButtonShapes()
-                                                        else -> ButtonGroupDefaults
-                                                            .connectedMiddleButtonShapes()
-                                                    }
-                                                    val modeChecked = state.mode == mode
-                                                    ToggleButton(
-                                                        checked = state.mode == mode,
-                                                        onCheckedChange = {
-                                                            val i = allApps.indexOfFirst {
-                                                                it.entry.packageName ==
-                                                                    state.entry.packageName }
-                                                            if (i >= 0) {
-                                                                allApps[i] = allApps[i].copy(
-                                                                    mode = mode)
-                                                                scope.launch(Dispatchers.IO) {
-                                                                    saveTargets() }
-                                                            }
-                                                        },
-                                                        modifier = Modifier
-                                                            .weight(1f)
-                                                            .insetFocusRing(
-                                                                if (modeChecked) modeShapes.checkedShape
-                                                                else modeShapes.shape,
-                                                                ringHeight = ButtonDefaults.MinHeight,
-                                                            )
-                                                            .semantics { role = Role.RadioButton },
-                                                        shapes = modeShapes,
-                                                        contentPadding = PaddingValues(
-                                                            horizontal = SettingsSpace.extraSmall2),
-                                                    ) {
-                                                        Text(
-                                                            text = when (mode) {
-                                                                TargetMode.AUTO ->
-                                                                    stringResource(
-                                                                        R.string.ts_mode_auto)
-                                                                TargetMode.LEAF_HACK ->
-                                                                    stringResource(
-                                                                        R.string.ts_mode_leaf)
-                                                                TargetMode.CERT_GEN ->
-                                                                    stringResource(
-                                                                        R.string.ts_mode_cert)
-                                                                TargetMode.SKIP ->
-                                                                    stringResource(
-                                                                        R.string.ts_mode_skip)
+                                        val isLargeFont = LocalConfiguration.current.fontScale > 1.3f
+                                        val modeRows = if (isLargeFont) {
+                                            TargetMode.entries.chunked(2)
+                                        } else {
+                                            listOf(TargetMode.entries)
+                                        }
+                                        Column(
+                                            verticalArrangement = Arrangement.spacedBy(
+                                                SettingsSpace.extraSmall2),
+                                        ) {
+                                            Spacer(modifier = Modifier.height(SettingsSpace.extraSmall2))
+                                            modeRows.forEach { rowModes ->
+                                                Row(
+                                                    modifier = Modifier.fillMaxWidth(),
+                                                    horizontalArrangement = Arrangement.spacedBy(
+                                                        ButtonGroupDefaults.ConnectedSpaceBetween),
+                                                ) {
+                                                    rowModes.forEachIndexed { modeIndex, mode ->
+                                                        val modeShapes = when (modeIndex) {
+                                                            0 -> ButtonGroupDefaults
+                                                                .connectedLeadingButtonShapes()
+                                                            rowModes.lastIndex -> ButtonGroupDefaults
+                                                                .connectedTrailingButtonShapes()
+                                                            else -> ButtonGroupDefaults
+                                                                .connectedMiddleButtonShapes()
+                                                        }
+                                                        val modeChecked = state.mode == mode
+                                                        ToggleButton(
+                                                            checked = modeChecked,
+                                                            onCheckedChange = {
+                                                                val i = allApps.indexOfFirst {
+                                                                    it.entry.packageName ==
+                                                                        state.entry.packageName }
+                                                                if (i >= 0) {
+                                                                    allApps[i] = allApps[i].copy(
+                                                                        mode = mode)
+                                                                    val lines = buildTargetLines(
+                                                                        allApps.toList(),
+                                                                        preservedTargets,
+                                                                    )
+                                                                    scope.launch(Dispatchers.IO) {
+                                                                        writeTargetLines(lines)
+                                                                    }
+                                                                }
                                                             },
-                                                            style = MaterialTheme.typography
-                                                                .labelSmall,
-                                                            maxLines = 1,
-                                                        )
+                                                            modifier = Modifier
+                                                                .weight(1f)
+                                                                .insetFocusRing(
+                                                                    if (modeChecked) modeShapes.checkedShape
+                                                                    else modeShapes.shape,
+                                                                    ringHeight = ButtonDefaults.MinHeight,
+                                                                )
+                                                                .semantics { role = Role.RadioButton },
+                                                            shapes = modeShapes,
+                                                            contentPadding = PaddingValues(
+                                                                horizontal = SettingsSpace.extraSmall2),
+                                                        ) {
+                                                            Text(
+                                                                text = when (mode) {
+                                                                    TargetMode.AUTO ->
+                                                                        stringResource(
+                                                                            R.string.ts_mode_auto)
+                                                                    TargetMode.LEAF_HACK ->
+                                                                        stringResource(
+                                                                            R.string.ts_mode_leaf)
+                                                                    TargetMode.CERT_GEN ->
+                                                                        stringResource(
+                                                                            R.string.ts_mode_cert)
+                                                                    TargetMode.SKIP ->
+                                                                        stringResource(
+                                                                            R.string.ts_mode_skip)
+                                                                },
+                                                                style = MaterialTheme.typography
+                                                                    .labelSmall,
+                                                                maxLines = 1,
+                                                                overflow = TextOverflow.Ellipsis,
+                                                            )
+                                                        }
                                                     }
                                                 }
                                             }

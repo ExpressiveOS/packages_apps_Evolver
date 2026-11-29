@@ -13,6 +13,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.util.AttributeSet
+import android.util.TypedValue
 import android.view.View
 import android.view.animation.LinearInterpolator
 import kotlin.math.PI
@@ -40,10 +41,18 @@ class DynamicBarHeroBannerView @JvmOverloads constructor(
     private var wavePhase = 0f
     private var hourglassRotation = 0f
 
+    private val inactiveDotColor: Int
+
+    init {
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+        val base = resolveThemeColor(android.R.attr.textColorSecondary, 0xFF757575.toInt())
+        inactiveDotColor = Color.argb(96, Color.red(base), Color.green(base), Color.blue(base))
+    }
+
     private val chipPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.WHITE
-        textSize = dpToPx(11f)
+        textSize = spToPx(11f).coerceAtMost(dpToPx(16f))
         typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
     }
     private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
@@ -104,7 +113,7 @@ class DynamicBarHeroBannerView @JvmOverloads constructor(
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        startAnimations()
+        updateAnimationState()
     }
 
     override fun onDetachedFromWindow() {
@@ -112,9 +121,31 @@ class DynamicBarHeroBannerView @JvmOverloads constructor(
         stopAnimations()
     }
 
+    override fun onWindowVisibilityChanged(visibility: Int) {
+        super.onWindowVisibilityChanged(visibility)
+        updateAnimationState()
+    }
+
     override fun onVisibilityChanged(changedView: View, visibility: Int) {
         super.onVisibilityChanged(changedView, visibility)
-        if (visibility == VISIBLE) startAnimations() else stopAnimations()
+        updateAnimationState()
+    }
+
+    private fun updateAnimationState() {
+        if (isAttachedToWindow && windowVisibility == VISIBLE && isShown) {
+            if (ValueAnimator.areAnimatorsEnabled()) {
+                startAnimations()
+            } else {
+                stopAnimations()
+                dotAlpha = 1f
+                chipCycleProgress = 0f
+                wavePhase = 0.8f
+                hourglassRotation = 0f
+                invalidate()
+            }
+        } else {
+            stopAnimations()
+        }
     }
 
     private fun startAnimations() {
@@ -218,7 +249,7 @@ class DynamicBarHeroBannerView @JvmOverloads constructor(
         for (i in chips.indices) {
             val dotX = cx + (i - 1) * dpToPx(10f)
             val isCurrent = i == activeIndex
-            indicatorPaint.color = if (isCurrent) activeChip.accent else Color.argb(51, 255, 255, 255)
+            indicatorPaint.color = if (isCurrent) activeChip.accent else inactiveDotColor
             val r = if (isCurrent) dpToPx(3f) else dpToPx(2f)
             canvas.drawCircle(dotX, indY, r, indicatorPaint)
         }
@@ -241,7 +272,17 @@ class DynamicBarHeroBannerView @JvmOverloads constructor(
         canvas.restore()
     }
 
+    private fun resolveThemeColor(attr: Int, fallback: Int): Int {
+        val ta = context.obtainStyledAttributes(intArrayOf(attr))
+        val c = ta.getColor(0, fallback)
+        ta.recycle()
+        return c
+    }
+
     private fun dpToPx(dp: Float): Float = dp * resources.displayMetrics.density
+
+    private fun spToPx(sp: Float): Float =
+        TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp, resources.displayMetrics)
 
     companion object {
         private const val COLOR_RED = 0xFFFF453A.toInt()

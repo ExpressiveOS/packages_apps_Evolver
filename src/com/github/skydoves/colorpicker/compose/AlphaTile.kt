@@ -18,6 +18,10 @@ package com.github.skydoves.colorpicker.compose
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
@@ -26,6 +30,7 @@ import androidx.compose.ui.graphics.drawscope.drawIntoCanvas
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.unit.Dp
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 
 /**
@@ -48,27 +53,36 @@ public fun AlphaTile(
   tileSize: Dp = 12.dp,
 ) {
   val density = LocalDensity.current
-  var background: ImageBitmap? = null
-  val colorPaint = Paint().apply {
-    color = controller?.selectedColor?.value ?: selectedColor
+  val tileSizePx = with(density) { tileSize.toPx() }
+  var tileCanvasSize by remember { mutableStateOf(IntSize.Zero) }
+  val colorPaint = remember { Paint() }
+  val paint = remember(tileSizePx, tileOddColor, tileEvenColor) {
+    alphaTilePaint(
+      tileSize = tileSizePx,
+      tileOddColor = tileOddColor,
+      tileEvenColor = tileEvenColor,
+    )
   }
-  val paint = alphaTilePaint(
-    tileSize = with(density) { tileSize.toPx() },
-    tileOddColor = tileOddColor,
-    tileEvenColor = tileEvenColor,
-  )
+  val background = remember(tileCanvasSize, paint) {
+    if (tileCanvasSize.width > 0 && tileCanvasSize.height > 0) {
+      ImageBitmap.fromPaint(paint, tileCanvasSize)
+    } else {
+      null
+    }
+  }
 
   Canvas(
     modifier
       .fillMaxSize()
       .onSizeChanged { size ->
-        if (size.width != 0 && size.height != 0) {
-          background = ImageBitmap.fromPaint(paint, size)
+        if (size.width > 0 && size.height > 0) {
+          tileCanvasSize = size
         }
       },
   ) {
     drawIntoCanvas { canvas ->
       background?.let {
+        colorPaint.color = controller?.selectedColor?.value ?: selectedColor
         canvas.drawImage(it)
         canvas.drawRect(it.size, colorPaint)
       }

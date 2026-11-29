@@ -36,7 +36,7 @@ public class SecureSettingsStore extends androidx.preference.PreferenceDataStore
     }
 
     public String getString(String key, String defValue) {
-        String result = Settings.Secure.getString(mContentResolver, key);
+        String result = Settings.Secure.getStringForUser(mContentResolver, key, UserHandle.USER_CURRENT);
         return result == null ? defValue : result;
     }
 
@@ -57,6 +57,6 @@ public class SecureSettingsStore extends androidx.preference.PreferenceDataStore
     }
 
     public void putString(String key, String value) {
-        Settings.Secure.putString(mContentResolver, key, value);
+        Settings.Secure.putStringForUser(mContentResolver, key, value, UserHandle.USER_CURRENT);
     }
 }

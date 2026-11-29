@@ -61,6 +61,7 @@ import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalConfiguration
 import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
+import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontFamily
@@ -68,7 +69,12 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.drawable.toBitmap
+import androidx.fragment.app.FragmentActivity
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.LifecycleOwner
 import com.android.settings.widget.scrollbar
+import com.android.settingslib.spa.framework.theme.settingsCardBackground
 import org.expressiveos.settings.fragments.miscellaneous.ExpressiveDialog
 import org.expressiveos.settings.fragments.miscellaneous.ExpressiveFilledButton
 import org.expressiveos.settings.fragments.miscellaneous.ExpressiveTextButton
@@ -82,9 +88,11 @@ private const val TAG = "ComposePickerDialog"
 class ComposeDialogHandle internal constructor(
     private val host: ViewGroup,
     private val view: View,
+    private val onDismissCleanup: (() -> Unit)? = null,
 ) {
     /** Closes the dialog. Safe to call more than once. */
     fun dismiss() {
+        onDismissCleanup?.invoke()
         if (view.parent === host) host.removeView(view)
     }
 }
@@ -95,28 +103,58 @@ class ComposeDialogHandle internal constructor(
  * The composition is hosted by a zero-sized [ComposeView] on the activity's decor view, which
  * already carries the lifecycle and saved-state owners Compose needs. The `AlertDialog` opens its
  * own window from there. [ComposeDialogHandle.dismiss] removes the host, which disposes the
- * composition and closes the dialog. Returns null if [Context] isn't backed by an activity.
+ * composition and closes the dialog. Returns null if [Context] isn't backed by a live activity.
  */
 fun Context.showComposeDialog(
     content: @Composable (dismiss: () -> Unit) -> Unit,
 ): ComposeDialogHandle? {
     val activity = findActivity()
-    if (activity == null) {
-        Log.w(TAG, "No activity behind $this, can't show a Compose dialog")
+    if (activity == null || activity.isFinishing || activity.isDestroyed) {
+        Log.w(TAG, "No live activity behind $this, can't show a Compose dialog")
         return null
     }
-    val host = activity.window.decorView as ViewGroup
-    val view = ComposeView(activity)
-    val handle = ComposeDialogHandle(host, view)
+    val host = activity.window?.decorView as? ViewGroup ?: return null
+    val view = ComposeView(activity).apply {
+        setViewCompositionStrategy(ViewCompositionStrategy.DisposeOnDetachedFromWindow)
+    }
+    var handleRef: ComposeDialogHandle? = null
+    val lifecycle = (activity as? LifecycleOwner)?.lifecycle
+    var observer: LifecycleEventObserver? = null
+    val cleanup: () -> Unit = {
+        observer?.let { obs ->
+            lifecycle?.removeObserver(obs)
+            observer = null
+        }
+    }
+    val handle = ComposeDialogHandle(host, view, cleanup)
+    handleRef = handle
+    if (lifecycle != null) {
+        val obs = LifecycleEventObserver { _, event ->
+            if (event == Lifecycle.Event.ON_DESTROY) {
+                handleRef?.dismiss()
+            }
+        }
+        observer = obs
+        lifecycle.addObserver(obs)
+    }
     view.setContent { ExpressiveTheme { content { handle.dismiss() } } }
     host.addView(view, ViewGroup.LayoutParams(0, 0))
     return handle
 }
 
-private fun Context.findActivity(): Activity? {
+internal fun Context.findActivity(): Activity? {
     var c: Context = this
     while (c is ContextWrapper) {
         if (c is Activity) return c
+        c = c.baseContext
+    }
+    return null
+}
+
+internal fun Context.findFragmentActivity(): FragmentActivity? {
+    var c: Context = this
+    while (c is ContextWrapper) {
+        if (c is FragmentActivity) return c
         c = c.baseContext
     }
     return null
@@ -310,7 +348,7 @@ private fun PickerOptionRow(
             .fillMaxWidth()
             .insetFocusRing(shape)
             .clip(shape)
-            .background(if (selected) colors.secondaryContainer else colors.surfaceBright)
+            .background(if (selected) colors.secondaryContainer else colors.settingsCardBackground)
             .clickable(
                 interactionSource = interactionSource,
                 indication = LocalIndication.current,
@@ -341,7 +379,7 @@ private fun PickerOptionRow(
                 },
                 fontFamily = family,
                 color = contentColor,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier
                     .weight(1f)

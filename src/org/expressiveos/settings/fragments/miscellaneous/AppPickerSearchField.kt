@@ -17,6 +17,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.stringResource
 import com.android.settingslib.spa.framework.theme.SettingsShape
+import com.android.settingslib.spa.framework.theme.settingsCardBackground
 import com.android.settings.R
 
 @OptIn(ExperimentalMaterial3ExpressiveApi::class)
@@ -44,6 +45,6 @@ fun AppPickerSearchField(
             }
         },
         shape = SettingsShape.CornerFull,
-        containerColor = MaterialTheme.colorScheme.surfaceBright,
+        containerColor = MaterialTheme.colorScheme.settingsCardBackground,
     )
 }

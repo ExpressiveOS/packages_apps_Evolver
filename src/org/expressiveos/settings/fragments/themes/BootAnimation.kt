@@ -80,12 +80,17 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.viewinterop.AndroidView
 import androidx.fragment.app.Fragment
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.LifecycleEventObserver
+import androidx.lifecycle.compose.LocalLifecycleOwner
+import androidx.lifecycle.repeatOnLifecycle
 import com.android.settings.R
 import com.android.settings.search.BaseSearchIndexProvider
 import com.android.settingslib.search.SearchIndexable
 import com.android.settingslib.search.SearchIndexableRaw
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
+import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Semaphore
@@ -111,6 +116,8 @@ private const val TAG = "BootAnimationSettings"
 private const val ACTION_BOOTANIM_STYLE_CHANGED =
     "org.expressiveos.intent.action.BOOTANIM_STYLE_CHANGED"
 private const val MAX_CUSTOM_BOOTANIMATION_BYTES = 128L * 1024L * 1024L
+private const val MAX_CUSTOM_ZIP_ENTRIES = 10_000
+private const val MAX_DESC_BYTES = 256L * 1024L
 private const val THUMBNAIL_MAX_SIZE = 256
 private const val THUMBNAIL_MAX_TRIES = 24
 private const val THUMBNAIL_CACHE_DIR = "bootanim_thumbs"
@@ -229,13 +236,15 @@ private fun BootAnimationScreen(context: android.content.Context) {
     }
 
     fun handleCustomPick(uri: Uri) {
+        val appContext = context.applicationContext ?: context
         scope.launch(Dispatchers.IO) {
             val dest = File(BootAnimationUtils.CUSTOM_PATH).also { it.parentFile?.mkdirs() }
             val temp = File(dest.parentFile, "${dest.name}.tmp")
             val backup = File(dest.parentFile, "${dest.name}.bak")
+            withContext(NonCancellable) {
             try {
                 temp.delete()
-                context.contentResolver.openInputStream(uri)?.use { input ->
+                appContext.contentResolver.openInputStream(uri)?.use { input ->
                     FileOutputStream(temp).use { output ->
                         val buffer = ByteArray(DEFAULT_BUFFER_SIZE)
                         var total = 0L
@@ -254,9 +263,13 @@ private fun BootAnimationScreen(context: android.content.Context) {
 
                 val validationError = runCatching {
                     ZipFile(temp).use { zip ->
+                        if (zip.size() > MAX_CUSTOM_ZIP_ENTRIES) {
+                            return@use "too many zip entries"
+                        }
                         val desc = zip.getEntry("desc.txt")
                         when {
                             desc == null || desc.isDirectory -> "missing desc.txt"
+                            desc.size > MAX_DESC_BYTES -> "desc.txt too large"
                             !hasValidDescHeader(zip, desc) ->
                                 "desc.txt must start with \"width height fps\""
                             zip.entries().asSequence()
@@ -297,12 +310,12 @@ private fun BootAnimationScreen(context: android.content.Context) {
                 backup.delete()
                 dest.setReadable(true, false)
 
-                val thumb = loadThumbnailForStyle(context, BootAnimationUtils.NAME_CUSTOM)
+                val thumb = loadThumbnailForStyle(appContext, BootAnimationUtils.NAME_CUSTOM)
                 withContext(Dispatchers.Main) {
                     thumbnails[BootAnimationUtils.NAME_CUSTOM] = thumb
                     customInstalled = true
                     applyStyle(BootAnimationUtils.NAME_CUSTOM)
-                    Toast.makeText(context, R.string.boot_animation_applied, Toast.LENGTH_SHORT).show()
+                    Toast.makeText(appContext, R.string.boot_animation_applied, Toast.LENGTH_SHORT).show()
                 }
             } catch (e: Exception) {
                 Log.e(TAG, "Error copying custom boot animation", e)
@@ -310,11 +323,12 @@ private fun BootAnimationScreen(context: android.content.Context) {
                     backup.renameTo(dest)
                 }
                 withContext(Dispatchers.Main) {
-                    Toast.makeText(context, R.string.boot_animation_applied_error, Toast.LENGTH_SHORT).show()
+                    Toast.makeText(appContext, R.string.boot_animation_applied_error, Toast.LENGTH_SHORT).show()
                 }
             } finally {
                 temp.delete()
                 if (dest.exists()) backup.delete()
+            }
             }
         }
     }
@@ -484,13 +498,13 @@ private fun PreviewCard(
                                 imageVector = Icons.Outlined.Animation,
                                 contentDescription = null,
                                 modifier = Modifier.size(32.dp),
-                                tint = Color.White.copy(alpha = 0.3f),
+                                tint = Color.White.copy(alpha = 0.72f),
                             )
                             Spacer(modifier = Modifier.height(6.dp))
                             Text(
                                 text = stringResource(R.string.boot_animation_no_preview),
                                 style = MaterialTheme.typography.labelSmall,
-                                color = Color.White.copy(alpha = 0.3f),
+                                color = Color.White.copy(alpha = 0.72f),
                             )
                         }
                     }
@@ -611,8 +625,10 @@ private fun AnimationPreviewView(
     onBackground: (Color?) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val lifecycleOwner = LocalLifecycleOwner.current
+
     // Follow the colour of the frame being shown, parts of a zip can differ
-    LaunchedEffect(drawable, play) {
+    LaunchedEffect(drawable, play, lifecycleOwner) {
         if (drawable !is AnimationDrawable) {
             onBackground(null)
             return@LaunchedEffect
@@ -625,35 +641,51 @@ private fun AnimationPreviewView(
             onBackground(frame?.let { Color(it.background) })
             return@LaunchedEffect
         }
-        while (true) {
-            val frame = drawable.current as? BootAnimationUtils.PartFrame
-            onBackground(frame?.let { Color(it.background) })
-            delay(50)
+        lifecycleOwner.lifecycle.repeatOnLifecycle(Lifecycle.State.STARTED) {
+            while (true) {
+                val frame = drawable.current as? BootAnimationUtils.PartFrame
+                onBackground(frame?.let { Color(it.background) })
+                delay(50)
+            }
         }
     }
 
-    DisposableEffect(drawable, play) {
-        if (play) {
+    DisposableEffect(drawable, play, lifecycleOwner) {
+        fun startDrawable() {
             when (drawable) {
                 is AnimatedImageDrawable -> drawable.start()
                 is AnimationDrawable -> drawable.start()
             }
-        } else {
+        }
+        fun stopDrawable(selectMid: Boolean) {
             when (drawable) {
                 is AnimatedImageDrawable -> drawable.stop()
                 is AnimationDrawable -> {
                     drawable.stop()
-                    val mid = (drawable.numberOfFrames / 2)
-                        .coerceIn(0, (drawable.numberOfFrames - 1).coerceAtLeast(0))
-                    drawable.selectDrawable(mid)
+                    if (selectMid) {
+                        val mid = (drawable.numberOfFrames / 2)
+                            .coerceIn(0, (drawable.numberOfFrames - 1).coerceAtLeast(0))
+                        drawable.selectDrawable(mid)
+                    }
                 }
             }
         }
-        onDispose {
-            when (drawable) {
-                is AnimatedImageDrawable -> drawable.stop()
-                is AnimationDrawable -> drawable.stop()
+        val observer = LifecycleEventObserver { _, event ->
+            when (event) {
+                Lifecycle.Event.ON_START -> if (play) startDrawable()
+                Lifecycle.Event.ON_STOP -> stopDrawable(selectMid = false)
+                else -> Unit
             }
+        }
+        lifecycleOwner.lifecycle.addObserver(observer)
+        if (play && lifecycleOwner.lifecycle.currentState.isAtLeast(Lifecycle.State.STARTED)) {
+            startDrawable()
+        } else {
+            stopDrawable(selectMid = !play)
+        }
+        onDispose {
+            lifecycleOwner.lifecycle.removeObserver(observer)
+            stopDrawable(selectMid = false)
         }
     }
 
@@ -712,20 +744,48 @@ private fun missingPart(zip: ZipFile, desc: ZipEntry): String? {
         .firstOrNull { part -> names.none { it.startsWith("$part/") && FRAME_ENTRY.matches(it) } }
 }
 
-/** Rewrites [src] with every entry STORED, which is what the boot animation can read. */
+/** Rewrites [src] with every entry STORED using bounded streaming I/O. */
 private fun repackStored(src: File, dst: File) {
+    val buffer = ByteArray(8192)
     ZipFile(src).use { zip ->
         ZipOutputStream(FileOutputStream(dst)).use { out ->
+            var entryCount = 0
+            var totalBytes = 0L
             for (entry in zip.entries()) {
                 if (entry.isDirectory) continue
-                val bytes = zip.getInputStream(entry).use { it.readBytes() }
+                entryCount++
+                if (entryCount > MAX_CUSTOM_ZIP_ENTRIES) {
+                    throw IllegalArgumentException("Boot animation archive has too many entries")
+                }
+                // Pass 1: compute CRC32 and exact uncompressed byte count via fixed buffer.
+                val crc32 = CRC32()
+                var entryBytes = 0L
+                zip.getInputStream(entry).use { input ->
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read < 0) break
+                        entryBytes += read
+                        totalBytes += read
+                        if (totalBytes > MAX_CUSTOM_BOOTANIMATION_BYTES) {
+                            throw IllegalArgumentException("Uncompressed boot animation exceeds size limit")
+                        }
+                        crc32.update(buffer, 0, read)
+                    }
+                }
+                // Pass 2: stream bytes directly into STORED entry without loading entry into RAM.
                 out.putNextEntry(ZipEntry(entry.name).apply {
                     method = ZipEntry.STORED
-                    size = bytes.size.toLong()
-                    compressedSize = size
-                    crc = CRC32().apply { update(bytes) }.value
+                    size = entryBytes
+                    compressedSize = entryBytes
+                    crc = crc32.value
                 })
-                out.write(bytes)
+                zip.getInputStream(entry).use { input ->
+                    while (true) {
+                        val read = input.read(buffer)
+                        if (read < 0) break
+                        out.write(buffer, 0, read)
+                    }
+                }
                 out.closeEntry()
             }
         }

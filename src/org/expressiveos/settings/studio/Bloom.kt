@@ -45,6 +45,7 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.core.graphics.ColorUtils
 import com.android.settings.R
+import com.android.settingslib.spa.framework.theme.settingsCardBackground
 import org.expressiveos.settings.fragments.miscellaneous.insetFocusRing
 import org.expressiveos.settings.fragments.miscellaneous.rememberAnimatorsEnabled
 import org.expressiveos.settings.holiday.Holiday
@@ -116,29 +117,49 @@ enum class Petal(
     private val lightTile: Color
         get() = holiday?.let { Color(it.lightTile) } ?: bloomLightTile
 
-    /** Mid-tone accent harmonized toward Monet primary unless a holiday palette is active. */
+    /** Active Monet accent role for this petal, or the holiday mid-tone when a holiday is active. */
     val harmonizedMid: Color
         @Composable @ReadOnlyComposable get() {
-            val base = mid
-            return if (holiday != null) base
-            else harmonizeToward(base, MaterialTheme.colorScheme.primary, factor = 0.40f, maxShiftDeg = 28f)
+            if (holiday != null) return mid
+            val scheme = MaterialTheme.colorScheme
+            return when (this) {
+                Violet -> scheme.primary
+                Blue -> scheme.secondary
+                Coral -> scheme.tertiary
+                Green -> Color(
+                    ColorUtils.blendARGB(scheme.primary.toArgb(), scheme.tertiary.toArgb(), 0.5f)
+                )
+            }
         }
 
     val tile: Color
         @Composable @ReadOnlyComposable get() {
             val dark = isSystemInDarkTheme()
-            val base = if (dark) darkTile else lightTile
-            return if (holiday != null) base
-            else harmonizeToward(base, MaterialTheme.colorScheme.primary, factor = 0.36f, maxShiftDeg = 24f)
+            if (holiday != null) return if (dark) darkTile else lightTile
+            val scheme = MaterialTheme.colorScheme
+            return when (this) {
+                Violet -> scheme.primaryContainer
+                Blue -> scheme.secondaryContainer
+                Coral -> scheme.tertiaryContainer
+                Green -> Color(
+                    ColorUtils.blendARGB(
+                        scheme.primaryContainer.toArgb(),
+                        scheme.tertiaryContainer.toArgb(),
+                        0.5f,
+                    )
+                )
+            }
         }
 
     val ink: Color
         @Composable @ReadOnlyComposable get() {
             val dark = isSystemInDarkTheme()
-            val rawInk = if (dark) darkInk else lightInk
-            val base = if (holiday != null) rawInk
-            else harmonizeToward(rawInk, MaterialTheme.colorScheme.primary, factor = 0.38f, maxShiftDeg = 26f)
-            val cardSurface = MaterialTheme.colorScheme.surfaceBright
+            val base = if (holiday != null) {
+                if (dark) darkInk else lightInk
+            } else {
+                harmonizedMid
+            }
+            val cardSurface = MaterialTheme.colorScheme.settingsCardBackground
             val tileBg = tile
             return ensureContrast(
                 foreground = base,
@@ -174,31 +195,6 @@ enum class Petal(
 }
 
 /**
- * Shifts [design]'s hue gently toward [source] along the shortest arc (capped at [maxShiftDeg]),
- * preserving [design]'s saturation and lightness so Studio's four category hues stay distinct while
- * blending naturally with the user's active Monet palette.
- */
-private fun harmonizeToward(
-    design: Color,
-    source: Color,
-    factor: Float,
-    maxShiftDeg: Float,
-): Color {
-    val dHsl = FloatArray(3)
-    val sHsl = FloatArray(3)
-    ColorUtils.colorToHSL(design.toArgb(), dHsl)
-    ColorUtils.colorToHSL(source.toArgb(), sHsl)
-    // Skip hue pull when Monet primary is nearly achromatic (Monochrome/Neutral themes).
-    if (sHsl[1] < 0.08f) return design
-    var diff = (sHsl[0] - dHsl[0]) % 360f
-    if (diff > 180f) diff -= 360f
-    if (diff < -180f) diff += 360f
-    val shift = (diff * factor).coerceIn(-maxShiftDeg, maxShiftDeg)
-    dHsl[0] = (dHsl[0] + shift + 360f) % 360f
-    return Color(ColorUtils.HSLToColor(dHsl)).copy(alpha = design.alpha)
-}
-
-/**
  * Adjusts [foreground] lightness in HSL until WCAG contrast against both [bg1] and [bg2] reaches
  * at least [minRatio] (lightening in dark theme, darkening in light theme).
  */
@@ -221,8 +217,8 @@ private fun ensureContrast(
     ColorUtils.colorToHSL(fgArgb, hsl)
     val step = if (isDark) 0.03f else -0.03f
     var current = fgArgb
-    for (i in 0 until 24) {
-        hsl[2] = (hsl[2] + step).coerceIn(0.05f, 0.96f)
+    for (i in 0 until 32) {
+        hsl[2] = (hsl[2] + step).coerceIn(0.04f, 0.98f)
         current = ColorUtils.HSLToColor(hsl)
         if (ColorUtils.calculateContrast(current, bg1Argb) >= minRatio &&
             ColorUtils.calculateContrast(current, bg2Argb) >= minRatio
@@ -283,7 +279,7 @@ fun BloomCard(
     shape: RoundedCornerShape = BloomShapes.tile,
     restRadius: Dp = if (shape == BloomShapes.gridTile) 24.dp else 28.dp,
     pressedRadius: Dp = if (shape == BloomShapes.gridTile) 16.dp else 20.dp,
-    color: Color = MaterialTheme.colorScheme.surfaceBright,
+    color: Color = MaterialTheme.colorScheme.settingsCardBackground,
     content: @Composable BoxScope.() -> Unit,
 ) {
     val view = LocalView.current
