@@ -105,6 +105,7 @@
    <string-array name="themes_boot_animation_entries">
         <item>ExpressiveOS</item>
         <item>Silk Aurora</item>
+        <item>Kinetic Bloom</item>
         <item>AOKP</item>
         <item>CyanogenMod</item>
         <item>ctOS</item>
@@ -123,6 +124,7 @@
     <string-array name="themes_boot_animation_values" translatable="false">
         <item>default</item>
         <item>silk_aurora</item>
+        <item>kinetic_bloom</item>
         <item>aokp</item>
         <item>cm</item>
         <item>ctos</item>
