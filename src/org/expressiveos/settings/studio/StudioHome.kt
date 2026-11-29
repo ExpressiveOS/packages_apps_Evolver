@@ -392,23 +392,20 @@ private fun ColorsTile(onClick: () -> Unit, modifier: Modifier) {
     BloomCard(onClick = onClick, modifier = modifier) {
         TileBody(
             picture = {
-                BoxWithConstraints(Modifier.fillMaxWidth()) {
-                    val gapX = 12.dp
-                    val maxGroupW = ((maxWidth - gapX) / 2f).coerceAtLeast(36.dp)
-                    val dotSize = minOf(26.dp, maxGroupW * 0.42f)
-                    val dotStep = minOf(18.dp, ((maxGroupW - dotSize) / 2f).coerceAtLeast(8.dp))
-                    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                        palettes.chunked(2).forEach { pair ->
-                            Row(horizontalArrangement = Arrangement.spacedBy(gapX)) {
-                                pair.forEach {
-                                    Dots(
-                                        colors = it,
-                                        size = dotSize,
-                                        step = dotStep,
-                                        ring = scheme.settingsCardBackground,
-                                        outline = scheme.outlineVariant,
-                                    )
-                                }
+                // Avoid BoxWithConstraints (SubcomposeLayout) inside Row(IntrinsicSize.Min),
+                // which throws IllegalStateException during intrinsic height measurement.
+                // Two 3-dot groups at 22dp/15dp step + 10dp gap = 114dp total, fitting all widths.
+                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                    palettes.chunked(2).forEach { pair ->
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+                            pair.forEach {
+                                Dots(
+                                    colors = it,
+                                    size = 22.dp,
+                                    step = 15.dp,
+                                    ring = scheme.settingsCardBackground,
+                                    outline = scheme.outlineVariant,
+                                )
                             }
                         }
                     }
