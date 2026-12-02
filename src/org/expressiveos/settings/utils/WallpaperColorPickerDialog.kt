@@ -83,26 +83,7 @@ fun WallpaperColorPickerDialog(
             coroutineScope.launch {
                 try {
                     val bitmap = withContext(Dispatchers.IO) {
-                        context.contentResolver.openInputStream(uri)?.use { stream ->
-                            val originalBitmap = BitmapFactory.decodeStream(stream)
-                                ?: return@use null
-                            val maxSize = 800
-                            val scale = minOf(
-                                maxSize.toFloat() / originalBitmap.width,
-                                maxSize.toFloat() / originalBitmap.height,
-                                1f
-                            )
-                            if (scale < 1f) {
-                                Bitmap.createScaledBitmap(
-                                    originalBitmap,
-                                    (originalBitmap.width * scale).toInt(),
-                                    (originalBitmap.height * scale).toInt(),
-                                    true
-                                )
-                            } else {
-                                originalBitmap
-                            }
-                        }
+                        decodeScaledBitmapFromUri(context, uri, 800)
                     }
                     wallpaperBitmap = bitmap
                     useCustomImage = true
@@ -111,7 +92,7 @@ fun WallpaperColorPickerDialog(
                     bitmap?.let { bmp ->
                         controller.setPaletteImageBitmap(bmp.asImageBitmap())
                     }
-                } catch (e: Exception) {
+                } catch (e: Throwable) {
                     e.printStackTrace()
                     isLoading = false
                 }
@@ -154,7 +135,7 @@ fun WallpaperColorPickerDialog(
                     bitmap?.let {
                         controller.setPaletteImageBitmap(it.asImageBitmap())
                     }
-                } catch (e: Exception) {
+                } catch (e: Throwable) {
                     e.printStackTrace()
                     isLoading = false
                 }
@@ -230,7 +211,7 @@ fun WallpaperColorPickerDialog(
                             color = MaterialTheme.colorScheme.secondaryContainer,
                             contentColor = MaterialTheme.colorScheme.onSecondaryContainer,
                             modifier = Modifier
-                                .height(40.dp)
+                                .heightIn(min = 48.dp)
                                 .insetFocusRing(CircleShape),
                         ) {
                             Row(
@@ -336,4 +317,45 @@ fun WallpaperColorPickerDialog(
             }
         },
     )
+}
+
+private fun decodeScaledBitmapFromUri(
+    context: android.content.Context,
+    uri: Uri,
+    maxSize: Int = 800,
+): Bitmap? {
+    return try {
+        val bounds = BitmapFactory.Options().apply { inJustDecodeBounds = true }
+        context.contentResolver.openInputStream(uri)?.use { stream ->
+            BitmapFactory.decodeStream(stream, null, bounds)
+        } ?: return null
+        if (bounds.outWidth <= 0 || bounds.outHeight <= 0) return null
+        var sampleSize = 1
+        while (maxOf(bounds.outWidth, bounds.outHeight) / (sampleSize * 2) >= maxSize) {
+            sampleSize *= 2
+        }
+        val opts = BitmapFactory.Options().apply { inSampleSize = sampleSize }
+        val decoded = context.contentResolver.openInputStream(uri)?.use { stream ->
+            BitmapFactory.decodeStream(stream, null, opts)
+        } ?: return null
+        val scale = minOf(
+            maxSize.toFloat() / decoded.width,
+            maxSize.toFloat() / decoded.height,
+            1f
+        )
+        if (scale < 1f) {
+            val scaled = Bitmap.createScaledBitmap(
+                decoded,
+                (decoded.width * scale).toInt().coerceAtLeast(1),
+                (decoded.height * scale).toInt().coerceAtLeast(1),
+                true
+            )
+            if (scaled !== decoded) decoded.recycle()
+            scaled
+        } else {
+            decoded
+        }
+    } catch (_: Throwable) {
+        null
+    }
 }

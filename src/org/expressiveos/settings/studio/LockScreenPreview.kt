@@ -8,6 +8,7 @@ package org.expressiveos.settings.studio
 import android.app.WallpaperColors
 import android.app.WallpaperManager
 import android.content.Context
+import android.graphics.Bitmap
 import android.graphics.drawable.Drawable
 import android.os.UserHandle
 import android.provider.Settings
@@ -27,7 +28,6 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Lock
-import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.material3.Icon
 import androidx.compose.material3.LocalTextStyle
 import androidx.compose.material3.MaterialTheme
@@ -50,6 +50,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ImageBitmap
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalDensity
@@ -60,11 +61,14 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.viewinterop.AndroidView
+import androidx.core.graphics.ColorUtils
 import androidx.core.graphics.drawable.toBitmap
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import java.util.Locale
+import kotlin.math.max
 import kotlin.math.min
+import kotlin.math.pow
 import kotlin.math.roundToInt
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.delay
@@ -108,7 +112,11 @@ fun clockName(style: Int): String {
  * A wallpaper as Studio draws it: its [image], null for a live wallpaper with no thumbnail, and
  * whether text over it reads best dark ([darkText]), as its colours tell the lock screen.
  */
-class Wallpaper(val image: ImageBitmap?, val darkText: Boolean)
+class Wallpaper(
+    val image: ImageBitmap?,
+    val darkText: Boolean,
+    val topLuminance: Float = if (darkText) 0.75f else 0.12f,
+)
 
 /**
  * The [which] wallpaper (WallpaperManager.FLAG_LOCK or FLAG_SYSTEM), [widthPx] wide, read off the
@@ -140,17 +148,91 @@ private fun loadWallpaper(context: Context, which: Int, widthPx: Int): Wallpaper
         null -> wm.getDrawable(flag)
         else -> live.loadThumbnail(context.packageManager)
     }
+    val bitmap = drawable?.let { scaledBitmap(it, widthPx) }
+    val topLum = bitmap?.let { computeTopRegionLuminance(it) }
+        ?: if ((hints and WallpaperColors.HINT_SUPPORTS_DARK_TEXT) != 0) 0.75f else 0.12f
     Wallpaper(
-        image = drawable?.let { scaled(it, widthPx) },
-        darkText = (hints and WallpaperColors.HINT_SUPPORTS_DARK_TEXT) != 0,
+        image = bitmap?.asImageBitmap(),
+        darkText = topLum > 0.60f,
+        topLuminance = topLum,
     )
 }.getOrNull()
 
-private fun scaled(drawable: Drawable, widthPx: Int): ImageBitmap {
+private fun scaledBitmap(drawable: Drawable, widthPx: Int): Bitmap {
     val w = drawable.intrinsicWidth
     val h = drawable.intrinsicHeight
     val height = if (w > 0 && h > 0) (widthPx.toLong() * h / w).toInt() else widthPx * 2
-    return drawable.toBitmap(widthPx, height.coerceAtLeast(1)).asImageBitmap()
+    return drawable.toBitmap(widthPx, height.coerceAtLeast(1))
+}
+
+/**
+ * Samples relative luminance across the upper clock/date region (top 48%, inner 80% width) of
+ * [bitmap] so clock ink polarity reflects actual pixels behind the clock rather than a whole-image
+ * hint.
+ */
+private fun computeTopRegionLuminance(bitmap: Bitmap): Float {
+    val w = bitmap.width
+    val h = bitmap.height
+    if (w <= 0 || h <= 0) return 0.12f
+    val xStart = (w * 0.10f).roundToInt().coerceIn(0, w - 1)
+    val xEnd = (w * 0.90f).roundToInt().coerceIn(xStart, w - 1)
+    val yStart = (h * 0.04f).roundToInt().coerceIn(0, h - 1)
+    val yEnd = (h * 0.48f).roundToInt().coerceIn(yStart, h - 1)
+    val steps = 10
+    var sum = 0.0
+    var count = 0
+    for (yi in 0 until steps) {
+        val y = yStart + ((yEnd - yStart) * yi) / (steps - 1).coerceAtLeast(1)
+        for (xi in 0 until steps) {
+            val x = xStart + ((xEnd - xStart) * xi) / (steps - 1).coerceAtLeast(1)
+            sum += ColorUtils.calculateLuminance(bitmap.getPixel(x, y))
+            count++
+        }
+    }
+    return if (count > 0) (sum / count).toFloat() else 0.12f
+}
+
+/**
+ * Guarantees WCAG AA (>= 4.8:1) contrast for lockscreen preview clock ink against both the
+ * measured wallpaper top region and worst-case bright/dark details behind the matched readability
+ * scrim.
+ */
+internal fun ensureClockInkContrast(
+    candidate: Color,
+    useDarkInk: Boolean,
+    topLuminance: Float,
+): Color {
+    val wallSrgb = (topLuminance.coerceIn(0f, 1f).toDouble().pow(1.0 / 2.2) * 255.0)
+        .roundToInt().coerceIn(0, 255)
+    val scrimArgb = if (useDarkInk) 0x94FFFFFF.toInt() else 0x9E000000.toInt()
+    val avgBg = ColorUtils.compositeColors(
+        scrimArgb,
+        android.graphics.Color.rgb(wallSrgb, wallSrgb, wallSrgb),
+    )
+    val worstSrgb = if (useDarkInk) min(wallSrgb, 96) else max(wallSrgb, 196)
+    val worstBg = ColorUtils.compositeColors(
+        scrimArgb,
+        android.graphics.Color.rgb(worstSrgb, worstSrgb, worstSrgb),
+    )
+    var current = candidate.toArgb()
+    if (ColorUtils.calculateContrast(current, avgBg) >= 5.0 &&
+        ColorUtils.calculateContrast(current, worstBg) >= 4.8
+    ) {
+        return candidate
+    }
+    val hsl = FloatArray(3)
+    ColorUtils.colorToHSL(current, hsl)
+    val step = if (useDarkInk) -0.03f else 0.03f
+    for (i in 0 until 32) {
+        hsl[2] = (hsl[2] + step).coerceIn(0.04f, 0.98f)
+        current = ColorUtils.HSLToColor(hsl)
+        if (ColorUtils.calculateContrast(current, avgBg) >= 5.0 &&
+            ColorUtils.calculateContrast(current, worstBg) >= 4.8
+        ) {
+            return Color(current).copy(alpha = candidate.alpha)
+        }
+    }
+    return if (useDarkInk) DarkInk else Color.White
 }
 
 /** The time now, updated on each new minute. */
@@ -188,31 +270,37 @@ fun LockScreenPreview(
                 alignment = Alignment.TopCenter,
             )
         }
-        // Sync the default lock screen clock to the active Monet accent (dark tone over light
-        // wallpapers, bright primaryFixed over dark wallpapers with a top readability scrim).
+        // Measure actual top-region luminance and apply a matched readability scrim + WCAG AA
+        // contrast check so clock ink never sinks into dark or mixed wallpapers.
         val scheme = MaterialTheme.colorScheme
-        val isDarkWallpaper = wallpaper?.darkText != true
-        val ink = if (isDefaultFace(style)) {
-            if (isDarkWallpaper) {
-                scheme.primaryFixed
-            } else {
-                if (isSystemInDarkTheme()) scheme.onPrimary else scheme.primary
-            }
-        } else {
+        val topLum = wallpaper?.topLuminance ?: 0.08f
+        val useDarkInk = isDefaultFace(style) && wallpaper != null && topLum > 0.60f
+        val rawInk = if (!isDefaultFace(style)) {
             Color.White
+        } else if (useDarkInk) {
+            scheme.onPrimaryContainer
+        } else {
+            scheme.primaryFixed
         }
-        if (isDarkWallpaper || !isDefaultFace(style)) {
-            Box(
-                Modifier
-                    .matchParentSize()
-                    .background(
-                        Brush.verticalGradient(
-                            0f to Color.Black.copy(alpha = 0.38f),
-                            0.55f to Color.Transparent,
-                        )
-                    )
+        val ink = ensureClockInkContrast(rawInk, useDarkInk = useDarkInk, topLuminance = topLum)
+        val scrimBrush = if (useDarkInk) {
+            Brush.verticalGradient(
+                0f to Color.White.copy(alpha = 0.58f),
+                0.58f to Color.White.copy(alpha = 0.18f),
+                1f to if (showLockIcon) Color.White.copy(alpha = 0.36f) else Color.Transparent,
+            )
+        } else {
+            Brush.verticalGradient(
+                0f to Color.Black.copy(alpha = 0.62f),
+                0.58f to Color.Black.copy(alpha = 0.22f),
+                1f to if (showLockIcon) Color.Black.copy(alpha = 0.36f) else Color.Transparent,
             )
         }
+        Box(
+            Modifier
+                .matchParentSize()
+                .background(scrimBrush)
+        )
         // As wide as the phone's clock, or narrower when the preview is short for its width
         // (landscape), so the face fits above the lock
         val faceWidth = minOf(maxWidth, maxHeight * 0.62f)
@@ -306,34 +394,41 @@ private class ScaledClockFrame(context: Context, @LayoutRes layout: Int) : Frame
     private val screenWidth = context.resources.displayMetrics.let {
         min(it.widthPixels, it.heightPixels)
     }
-    private val face: View = LayoutInflater.from(context).inflate(layout, this, false)
+    private val face: View? = runCatching {
+        LayoutInflater.from(context).inflate(layout, this, false)
+    }.getOrNull()
 
     init {
         isClickable = false
         isFocusable = false
         descendantFocusability = FOCUS_BLOCK_DESCENDANTS
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO_HIDE_DESCENDANTS
-        addView(face, LayoutParams(screenWidth, LayoutParams.WRAP_CONTENT))
+        face?.let { addView(it, LayoutParams(screenWidth, LayoutParams.WRAP_CONTENT)) }
     }
 
     override fun onMeasure(widthMeasureSpec: Int, heightMeasureSpec: Int) {
         val width = MeasureSpec.getSize(widthMeasureSpec)
-        face.measure(
+        val inflated = face
+        if (inflated == null) {
+            setMeasuredDimension(width, resolveSize(0, heightMeasureSpec))
+            return
+        }
+        inflated.measure(
             MeasureSpec.makeMeasureSpec(screenWidth, MeasureSpec.EXACTLY),
             MeasureSpec.makeMeasureSpec(0, MeasureSpec.UNSPECIFIED)
         )
         val scale = if (screenWidth > 0) width.toFloat() / screenWidth else 1f
-        face.pivotX = 0f
-        face.pivotY = 0f
-        face.scaleX = scale
-        face.scaleY = scale
+        inflated.pivotX = 0f
+        inflated.pivotY = 0f
+        inflated.scaleX = scale
+        inflated.scaleY = scale
         setMeasuredDimension(
             width,
-            resolveSize((face.measuredHeight * scale).roundToInt(), heightMeasureSpec)
+            resolveSize((inflated.measuredHeight * scale).roundToInt(), heightMeasureSpec)
         )
     }
 
     override fun onLayout(changed: Boolean, left: Int, top: Int, right: Int, bottom: Int) {
-        face.layout(0, 0, face.measuredWidth, face.measuredHeight)
+        face?.let { it.layout(0, 0, it.measuredWidth, it.measuredHeight) }
     }
 }

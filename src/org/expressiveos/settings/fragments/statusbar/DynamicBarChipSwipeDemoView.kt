@@ -13,6 +13,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.util.AttributeSet
+import android.util.TypedValue
 import android.view.View
 import android.view.animation.LinearInterpolator
 import kotlin.math.sin
@@ -34,16 +35,23 @@ class DynamicBarChipSwipeDemoView @JvmOverloads constructor(
 
     private var swipePhase = 0f // 0..3
 
+    private val arrowColor: Int
+
+    init {
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+        arrowColor = resolveThemeColor(android.R.attr.textColorSecondary, 0xFF757575.toInt())
+    }
+
     private val chipPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.WHITE
-        textSize = dpToPx(11f)
+        textSize = spToPx(11f).coerceAtMost(dpToPx(16f))
         typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
     }
     private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
     private val barPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
     private val arrowPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
-        color = Color.WHITE
+        color = arrowColor
         strokeWidth = dpToPx(2f)
         style = Paint.Style.STROKE
         strokeCap = Paint.Cap.ROUND
@@ -71,7 +79,7 @@ class DynamicBarChipSwipeDemoView @JvmOverloads constructor(
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        swipeAnimator.start()
+        updateAnimationState()
     }
 
     override fun onDetachedFromWindow() {
@@ -79,10 +87,28 @@ class DynamicBarChipSwipeDemoView @JvmOverloads constructor(
         swipeAnimator.cancel()
     }
 
+    override fun onWindowVisibilityChanged(visibility: Int) {
+        super.onWindowVisibilityChanged(visibility)
+        updateAnimationState()
+    }
+
     override fun onVisibilityChanged(changedView: View, visibility: Int) {
         super.onVisibilityChanged(changedView, visibility)
-        if (visibility == VISIBLE && !swipeAnimator.isStarted) swipeAnimator.start()
-        else if (visibility != VISIBLE) swipeAnimator.cancel()
+        updateAnimationState()
+    }
+
+    private fun updateAnimationState() {
+        if (isAttachedToWindow && windowVisibility == VISIBLE && isShown) {
+            if (ValueAnimator.areAnimatorsEnabled()) {
+                if (!swipeAnimator.isStarted) swipeAnimator.start()
+            } else {
+                swipeAnimator.cancel()
+                swipePhase = 0f
+                invalidate()
+            }
+        } else {
+            swipeAnimator.cancel()
+        }
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -105,10 +131,14 @@ class DynamicBarChipSwipeDemoView @JvmOverloads constructor(
         drawSwipeChip(canvas, next, cx + width * 0.4f - slideOffset, cy, chipH, padH, iconSize, gap, frac, 0.92f + 0.08f * frac)
 
         // Swipe arrow indicator
-        val arrowAlpha = if (frac < 0.3f) frac / 0.3f else if (frac > 0.7f) (1f - frac) / 0.3f else 1f
+        val arrowAlpha = if (!ValueAnimator.areAnimatorsEnabled()) 1f
+            else if (frac < 0.3f) frac / 0.3f
+            else if (frac > 0.7f) (1f - frac) / 0.3f
+            else 1f
         val arrowX = cx + chipH
         val arrowSize = dpToPx(6f)
-        arrowPaint.alpha = (arrowAlpha * 0.4f * 255).toInt()
+        arrowPaint.color = arrowColor
+        arrowPaint.alpha = (arrowAlpha * 0.75f * 255).toInt()
         canvas.drawLine(arrowX, cy - arrowSize, arrowX + arrowSize, cy, arrowPaint)
         canvas.drawLine(arrowX, cy + arrowSize, arrowX + arrowSize, cy, arrowPaint)
         arrowPaint.alpha = 255
@@ -204,7 +234,17 @@ class DynamicBarChipSwipeDemoView @JvmOverloads constructor(
         canvas.restore()
     }
 
+    private fun resolveThemeColor(attr: Int, fallback: Int): Int {
+        val ta = context.obtainStyledAttributes(intArrayOf(attr))
+        val c = ta.getColor(0, fallback)
+        ta.recycle()
+        return c
+    }
+
     private fun dpToPx(dp: Float): Float = dp * resources.displayMetrics.density
+
+    private fun spToPx(sp: Float): Float =
+        TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp, resources.displayMetrics)
 
     companion object {
         private const val COLOR_RED = 0xFFFF453A.toInt()

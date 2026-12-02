@@ -25,6 +25,7 @@ import android.os.Handler;
 import android.os.Looper;
 import android.os.UserHandle;
 import android.provider.Settings;
+import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -78,6 +79,7 @@ public class CustomClockPreview extends SettingsPreferenceFragment implements Pr
     private ClockPagerAdapter pagerAdapter;
     private ExtendedFloatingActionButton applyFab;
     private View highlightGuide;
+    private LottieAnimationView mGuideLottie;
     private TextView clockNameTextView;
 
     private LayoutPreference clockPreviewPref;
@@ -101,8 +103,25 @@ public class CustomClockPreview extends SettingsPreferenceFragment implements Pr
     public void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
 
-        getActivity().setTitle(getString(R.string.lockscreen_custom_clock_style_title));
-        mThemeUtils = ThemeUtils.getInstance(getActivity());
+        if (getActivity() != null) {
+            getActivity().setTitle(getString(R.string.lockscreen_custom_clock_style_title));
+            mThemeUtils = ThemeUtils.getInstance(getActivity());
+        }
+
+        getChildFragmentManager().setFragmentResultListener(
+                ClockColorPickerDialogFragment.REQUEST_KEY, this, (requestKey, result) -> {
+                    String targetKey = result.getString(
+                            ClockColorPickerDialogFragment.RESULT_TARGET_KEY, KEY_CLOCK_COLOR);
+                    if (KEY_GRADIENT_COLOR_START.equals(targetKey)) {
+                        updateGradientColorSummary(
+                                mGradientColorStartPref, KEY_GRADIENT_COLOR_START, 0xFF00E5FF);
+                    } else if (KEY_GRADIENT_COLOR_END.equals(targetKey)) {
+                        updateGradientColorSummary(
+                                mGradientColorEndPref, KEY_GRADIENT_COLOR_END, 0xFFFF2DAA);
+                    } else {
+                        updateClockColorSummary();
+                    }
+                });
     }
 
     @Override
@@ -150,8 +169,8 @@ public class CustomClockPreview extends SettingsPreferenceFragment implements Pr
     private void updateClockPrefs(Preference pref, Object value) {
         switch (pref) {
             case SecureSettingListPreference p -> {
-                if (p == mClockColorModePref && mClockColorModePref != null) {
-                    boolean isCustomColor = value != null && ((String) value).equals("custom");
+                if (p == mClockColorModePref && mClockColorModePref != null && mClockColorPref != null) {
+                    boolean isCustomColor = "custom".equals(value);
                     mClockColorPref.setVisible(isCustomColor);
                 }
             }
@@ -163,9 +182,11 @@ public class CustomClockPreview extends SettingsPreferenceFragment implements Pr
                             p.setVisible(false);
                         }
                     } else {
+                        String colorMode = mClockColorModePref != null
+                                ? mClockColorModePref.getValue() : null;
                         for (Preference p : customOnlyPrefs) {
                             if (p == mClockColorPref) {
-                                p.setVisible(mClockColorModePref.getValue().equals("custom"));
+                                p.setVisible("custom".equals(colorMode));
                             } else {
                                 p.setVisible(true);
                             }
@@ -188,7 +209,6 @@ public class CustomClockPreview extends SettingsPreferenceFragment implements Pr
 
         mClockColorPref.setOnPreferenceClickListener(pref -> {
             ClockColorPickerDialogFragment dialog = ClockColorPickerDialogFragment.newInstance();
-            dialog.setOnColorAppliedListener(() -> { updateClockColorSummary(); return kotlin.Unit.INSTANCE; });
             dialog.show(getChildFragmentManager(), ClockColorPickerDialogFragment.TAG);
             return true;
         });
@@ -222,10 +242,6 @@ public class CustomClockPreview extends SettingsPreferenceFragment implements Pr
     private void showGradientColorDialog(String key, int defaultArgb, String title, Preference target) {
         ClockColorPickerDialogFragment dialog =
                 ClockColorPickerDialogFragment.newInstance(key, defaultArgb, title);
-        dialog.setOnColorAppliedListener(() -> {
-            updateGradientColorSummary(target, key, defaultArgb);
-            return kotlin.Unit.INSTANCE;
-        });
         dialog.show(getChildFragmentManager(), ClockColorPickerDialogFragment.TAG);
     }
 
@@ -247,12 +263,14 @@ public class CustomClockPreview extends SettingsPreferenceFragment implements Pr
     }
 
     private void setupClockPreview() {
-        if (clockPreviewPref == null) return;
+        Context context = getContext();
+        if (clockPreviewPref == null || context == null) return;
 
         clockNameTextView = clockPreviewPref.findViewById(R.id.clock_name);
         viewPager = clockPreviewPref.findViewById(R.id.view_pager);
         applyFab = clockPreviewPref.findViewById(R.id.apply_extended_fab);
         highlightGuide = clockPreviewPref.findViewById(R.id.highlight_guide);
+        if (viewPager == null) return;
 
         pagerAdapter = new ClockPagerAdapter();
         viewPager.setAdapter(pagerAdapter);
@@ -260,30 +278,35 @@ public class CustomClockPreview extends SettingsPreferenceFragment implements Pr
         viewPager.setClipToPadding(true);
 
         mClockPosition = Settings.Secure.getIntForUser(
-                getContext().getContentResolver(), Settings.Secure.LOCK_SCREEN_CUSTOM_CLOCK_STYLE, 0, UserHandle.USER_CURRENT);
+                context.getContentResolver(), Settings.Secure.LOCK_SCREEN_CUSTOM_CLOCK_STYLE, 0, UserHandle.USER_CURRENT);
         if (mClockPosition < 0 || mClockPosition >= CLOCK_LAYOUTS.length) {
             mClockPosition = 0;
             Settings.Secure.putIntForUser(
-                    getContext().getContentResolver(), Settings.Secure.LOCK_SCREEN_CUSTOM_CLOCK_STYLE, 0, UserHandle.USER_CURRENT);
+                    context.getContentResolver(), Settings.Secure.LOCK_SCREEN_CUSTOM_CLOCK_STYLE, 0, UserHandle.USER_CURRENT);
         }
         viewPager.setCurrentItem(mClockPosition);
 
-        applyFab.setOnClickListener(v -> {
-            Context ctx = getContext();
-            int currentClock = Settings.Secure.getIntForUser(
-                    ctx.getContentResolver(), Settings.Secure.LOCK_SCREEN_CUSTOM_CLOCK_STYLE, 0, UserHandle.USER_CURRENT);
-            if (mClockPosition != currentClock) {
-                Settings.Secure.putIntForUser(
-                        ctx.getContentResolver(), Settings.Secure.LOCK_SCREEN_CUSTOM_CLOCK_STYLE, mClockPosition, UserHandle.USER_CURRENT);
-                updateClockOverlays(mClockPosition);
-                SystemUtils.restartSystemUI(ctx);
-            }
-        });
+        if (applyFab != null) {
+            applyFab.setOnClickListener(v -> {
+                Context ctx = getContext();
+                if (ctx == null) return;
+                int currentClock = Settings.Secure.getIntForUser(
+                        ctx.getContentResolver(), Settings.Secure.LOCK_SCREEN_CUSTOM_CLOCK_STYLE, 0, UserHandle.USER_CURRENT);
+                if (mClockPosition != currentClock) {
+                    Settings.Secure.putIntForUser(
+                            ctx.getContentResolver(), Settings.Secure.LOCK_SCREEN_CUSTOM_CLOCK_STYLE, mClockPosition, UserHandle.USER_CURRENT);
+                    updateClockOverlays(mClockPosition);
+                    SystemUtils.restartSystemUI(ctx);
+                }
+            });
+        }
 
         View browseButton = clockPreviewPref.findViewById(R.id.browse_clocks_button);
         if (browseButton != null) {
             browseButton.setOnClickListener(v -> {
-                new SubSettingLauncher(getContext())
+                Context ctx = getContext();
+                if (ctx == null) return;
+                new SubSettingLauncher(ctx)
                     .setDestination(ClockPickerFragment.class.getName())
                     .setTitleRes(R.string.lockscreen_custom_clock_style_title)
                     .setSourceMetricsCategory(getMetricsCategory())
@@ -291,26 +314,28 @@ public class CustomClockPreview extends SettingsPreferenceFragment implements Pr
             });
         }
 
-        LottieAnimationView guideLottie = highlightGuide != null
+        mGuideLottie = highlightGuide != null
                 ? highlightGuide.findViewById(R.id.highlight_guide_lottie) : null;
-        if (isFirstTime()) {
-            highlightGuide.setVisibility(View.VISIBLE);
-            if (guideLottie != null) {
-                if (ValueAnimator.areAnimatorsEnabled()) {
-                    guideLottie.playAnimation();
-                } else {
-                    guideLottie.cancelAnimation();
-                    guideLottie.setProgress(0.5f);
+        if (highlightGuide != null) {
+            if (isFirstTime()) {
+                highlightGuide.setVisibility(View.VISIBLE);
+                if (mGuideLottie != null) {
+                    if (ValueAnimator.areAnimatorsEnabled()) {
+                        mGuideLottie.playAnimation();
+                    } else {
+                        mGuideLottie.cancelAnimation();
+                        mGuideLottie.setProgress(0.5f);
+                    }
                 }
-            }
-            highlightGuide.setOnClickListener(v -> {
-                if (guideLottie != null) guideLottie.cancelAnimation();
+                highlightGuide.setOnClickListener(v -> {
+                    if (mGuideLottie != null) mGuideLottie.cancelAnimation();
+                    highlightGuide.setVisibility(View.GONE);
+                    disableHighlight();
+                });
+            } else {
+                if (mGuideLottie != null) mGuideLottie.cancelAnimation();
                 highlightGuide.setVisibility(View.GONE);
-                disableHighlight();
-            });
-        } else {
-            if (guideLottie != null) guideLottie.cancelAnimation();
-            highlightGuide.setVisibility(View.GONE);
+            }
         }
 
         viewPager.addOnPageChangeListener(new ViewPager.OnPageChangeListener() {
@@ -341,6 +366,12 @@ public class CustomClockPreview extends SettingsPreferenceFragment implements Pr
     }
 
     private void updateClockOverlays(int clockStyle) {
+        if (mThemeUtils == null) {
+            Context ctx = getContext();
+            if (ctx == null) return;
+            mThemeUtils = ThemeUtils.getInstance(ctx);
+        }
+        if (mThemeUtils == null) return;
         mThemeUtils.setOverlayEnabled(
                 "android.theme.customization.smartspace",
                 clockStyle != 0 ? "com.android.systemui.hide.smartspace" : "com.android.systemui",
@@ -348,13 +379,17 @@ public class CustomClockPreview extends SettingsPreferenceFragment implements Pr
     }
 
     private boolean isFirstTime() {
+        Context ctx = getContext();
+        if (ctx == null) return false;
         return Settings.System.getIntForUser(
-                getContext().getContentResolver(), PREF_FIRST_TIME, 1, UserHandle.USER_CURRENT) != 0;
+                ctx.getContentResolver(), PREF_FIRST_TIME, 1, UserHandle.USER_CURRENT) != 0;
     }
 
     private void disableHighlight() {
+        Context ctx = getContext();
+        if (ctx == null) return;
         Settings.System.putIntForUser(
-                getContext().getContentResolver(), PREF_FIRST_TIME, 0, UserHandle.USER_CURRENT);
+                ctx.getContentResolver(), PREF_FIRST_TIME, 0, UserHandle.USER_CURRENT);
     }
 
     @Override
@@ -367,12 +402,27 @@ public class CustomClockPreview extends SettingsPreferenceFragment implements Pr
         updateGradientColorSummary(mGradientColorEndPref, KEY_GRADIENT_COLOR_END, 0xFFFF2DAA);
     }
 
+    @Override
+    public void onPause() {
+        if (mGuideLottie != null) {
+            mGuideLottie.cancelAnimation();
+        }
+        super.onPause();
+    }
+
     private class ClockPagerAdapter extends PagerAdapter {
         @NonNull
         @Override
         public Object instantiateItem(@NonNull ViewGroup container, int position) {
-            LayoutInflater inflater = LayoutInflater.from(getActivity());
-            View layout = inflater.inflate(CLOCK_LAYOUTS[position], container, false);
+            Context ctx = getContext() != null ? getContext() : container.getContext();
+            LayoutInflater inflater = LayoutInflater.from(ctx);
+            View layout;
+            try {
+                layout = inflater.inflate(CLOCK_LAYOUTS[position], container, false);
+            } catch (RuntimeException e) {
+                Log.w(TAG, "Failed to inflate clock layout at position " + position, e);
+                layout = new View(ctx);
+            }
             container.addView(layout);
             return layout;
         }

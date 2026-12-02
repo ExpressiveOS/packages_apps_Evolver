@@ -16,7 +16,6 @@
 package org.expressiveos.settings.fragments.lockscreen
 
 import android.app.Activity
-import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -46,6 +45,7 @@ import org.expressiveos.settings.utils.WallpaperSubjectExtractorService
 @SearchIndexable
 class WallpaperDepth : SettingsPreferenceFragment(), Preference.OnPreferenceChangeListener {
 
+    private var mDepthEnabledPref: Preference? = null
     private var mDepthWallpaperCustomImagePicker: Preference? = null
     private var mExtractNowPref: Preference? = null
     private var mClearSubjectPref: Preference? = null
@@ -55,15 +55,49 @@ class WallpaperDepth : SettingsPreferenceFragment(), Preference.OnPreferenceChan
         super.onCreate(savedInstanceState)
         addPreferencesFromResource(R.xml.wallpaper_depth)
 
+        mDepthEnabledPref = findPreference("depth_wallpaper_enabled")
         mDepthWallpaperCustomImagePicker = findPreference("depth_wallpaper_subject_image_uri")
         mExtractNowPref = findPreference("depth_wallpaper_extract_now")
         mClearSubjectPref = findPreference("depth_wallpaper_clear_subject")
         mAutoSubjectPref = findPreference("depth_wallpaper_auto_subject")
 
+        mDepthEnabledPref?.onPreferenceChangeListener = this
+        mAutoSubjectPref?.onPreferenceChangeListener = this
+
         updateClearSubjectState()
     }
 
     override fun onPreferenceChange(preference: Preference, newValue: Any): Boolean {
+        val ctx = context ?: return false
+        val enabled = newValue as? Boolean ?: return false
+        if (preference == mDepthEnabledPref) {
+            Settings.System.putIntForUser(
+                ctx.contentResolver,
+                "depth_wallpaper_enabled",
+                if (enabled) 1 else 0,
+                UserHandle.USER_CURRENT,
+            )
+            if (!enabled) {
+                stopExtractionService()
+            } else if (isAutoSubjectEnabled(ctx)) {
+                startObserverService(ctx)
+            }
+            return true
+        }
+        if (preference == mAutoSubjectPref) {
+            Settings.System.putIntForUser(
+                ctx.contentResolver,
+                "depth_wallpaper_auto_subject",
+                if (enabled) 1 else 0,
+                UserHandle.USER_CURRENT,
+            )
+            if (!enabled) {
+                stopExtractionService()
+            } else if (isDepthEnabled(ctx)) {
+                startObserverService(ctx)
+            }
+            return true
+        }
         return false
     }
 
@@ -112,8 +146,9 @@ class WallpaperDepth : SettingsPreferenceFragment(), Preference.OnPreferenceChan
 
     private fun launchImagePicker() {
         try {
-            val intent = Intent(Intent.ACTION_PICK, MediaStore.Images.Media.EXTERNAL_CONTENT_URI)
-            intent.type = "image/*"
+            val intent = Intent(Intent.ACTION_PICK).apply {
+                setDataAndType(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, "image/*")
+            }
             startActivityForResult(intent, REQUEST_PICK_IMAGE)
         } catch (e: Exception) {
             Toast.makeText(context, R.string.quick_settings_header_needs_gallery, Toast.LENGTH_LONG).show()
@@ -130,9 +165,9 @@ class WallpaperDepth : SettingsPreferenceFragment(), Preference.OnPreferenceChan
         Toast.makeText(ctx, R.string.depthwall_extracting_toast, Toast.LENGTH_SHORT).show()
 
         try {
-            val intent = Intent(ctx, WallpaperSubjectExtractorService::class.java)
-            intent.action = WallpaperSubjectExtractorService.ACTION_EXTRACT_NOW
-            intent.component = ComponentName(ctx, WallpaperSubjectExtractorService::class.java)
+            val intent = Intent(ctx, WallpaperSubjectExtractorService::class.java).apply {
+                action = WallpaperSubjectExtractorService.ACTION_EXTRACT_NOW
+            }
             ctx.startService(intent)
         } catch (e: Exception) {
             Log.e(TAG, "Failed to start subject extractor", e)
@@ -141,6 +176,33 @@ class WallpaperDepth : SettingsPreferenceFragment(), Preference.OnPreferenceChan
             ).show()
         }
     }
+
+    private fun startObserverService(ctx: Context) {
+        try {
+            ctx.startService(Intent(ctx, WallpaperSubjectExtractorService::class.java))
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to start subject extractor observer", e)
+        }
+    }
+
+    private fun stopExtractionService() {
+        val ctx = context ?: return
+        try {
+            ctx.stopService(Intent(ctx, WallpaperSubjectExtractorService::class.java))
+        } catch (e: Exception) {
+            Log.w(TAG, "Failed to stop subject extractor", e)
+        }
+    }
+
+    private fun isDepthEnabled(ctx: Context): Boolean =
+        Settings.System.getIntForUser(
+            ctx.contentResolver, "depth_wallpaper_enabled", 0, UserHandle.USER_CURRENT
+        ) != 0
+
+    private fun isAutoSubjectEnabled(ctx: Context): Boolean =
+        Settings.System.getIntForUser(
+            ctx.contentResolver, "depth_wallpaper_auto_subject", 0, UserHandle.USER_CURRENT
+        ) != 0
 
     private fun confirmClearSubject() {
         val ctx = context ?: return

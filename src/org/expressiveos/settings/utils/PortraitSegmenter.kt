@@ -149,19 +149,21 @@ class PortraitSegmenter(private val context: Context) {
             if (scaledFGColors !== maskedFGColors) maskedFGColors.recycle()
 
             val confidentFG = getConfidentOriginalPixels(bitmap, confidenceBitmap)
-            confidenceBitmap.recycle()
+            if (confidentFG !== confidenceBitmap && !confidenceBitmap.isRecycled) {
+                confidenceBitmap.recycle()
+            }
 
             val canvas = Canvas(scaledFGColors)
             val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
                 xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_OVER)
             }
             canvas.drawBitmap(confidentFG, 0f, 0f, paint)
-            confidentFG.recycle()
+            if (!confidentFG.isRecycled) confidentFG.recycle()
 
             Log.d(TAG, "Full pipeline complete: ${scaledFGColors.width}x${scaledFGColors.height} (total ${System.currentTimeMillis() - startTime}ms)")
             scaledFGColors
-        } catch (e: Exception) {
-            Log.e(TAG, "Full pipeline failed, falling back to RAID-only", e)
+        } catch (t: Throwable) {
+            Log.e(TAG, "Full pipeline failed, falling back to RAID-only", t)
             fallbackSegment(raidFile, bitmap)
         }
     }
@@ -200,7 +202,7 @@ class PortraitSegmenter(private val context: Context) {
             .add(CastOp(DataType.UINT8))
             .build()
         val processed = processor.process(tensorBuffer)
-        val w = shape[1]; val h = shape[2]
+        val h = shape[1]; val w = shape[2]
         processed.buffer.rewind()
         val mask = Bitmap.createBitmap(w, h, Bitmap.Config.ALPHA_8)
         mask.copyPixelsFromBuffer(processed.buffer)
@@ -221,7 +223,7 @@ class PortraitSegmenter(private val context: Context) {
 
     private fun convertMaskToInputBuffer(interp: Interpreter, mask: Bitmap): ByteBuffer {
         val shape = interp.getInputTensor(1).shape()
-        val scaled = Bitmap.createScaledBitmap(mask, shape[1], shape[2], true)
+        val scaled = Bitmap.createScaledBitmap(mask, shape[2], shape[1], true)
         val tensorBuffer = TensorBuffer.createFixedSize(shape, DataType.UINT8)
         tensorBuffer.buffer.rewind()
         scaled.copyPixelsToBuffer(tensorBuffer.buffer)
@@ -237,7 +239,7 @@ class PortraitSegmenter(private val context: Context) {
         outputBuffers: HashMap<Int, TensorBuffer>,
         shape: IntArray,
     ): Pair<Bitmap, Bitmap> {
-        val w = shape[1]; val h = shape[2]
+        val h = shape[1]; val w = shape[2]
         val buffer = outputBuffers[0]!!.buffer
         buffer.rewind()
         val totalFloats = shape.reduce { acc, v -> acc * v }
@@ -266,7 +268,7 @@ class PortraitSegmenter(private val context: Context) {
 
     private fun convertMaskToInputTensor(interp: Interpreter, mask: Bitmap): TensorBuffer {
         val shape = interp.getInputTensor(1).shape()
-        val scaled = Bitmap.createScaledBitmap(mask, shape[1], shape[2], true)
+        val scaled = Bitmap.createScaledBitmap(mask, shape[2], shape[1], true)
         val tensorBuffer = TensorBuffer.createFixedSize(shape, DataType.UINT8)
         tensorBuffer.buffer.rewind()
         scaled.copyPixelsToBuffer(tensorBuffer.buffer)
@@ -281,7 +283,7 @@ class PortraitSegmenter(private val context: Context) {
     private fun getMaskedFGColors(fgTensor: TensorBuffer, maskTensor: TensorBuffer): Bitmap {
         val fgBuffer = fgTensor.buffer
         val maskBuffer = maskTensor.buffer
-        val w = fgTensor.shape[1]; val h = fgTensor.shape[2]
+        val h = fgTensor.shape[1]; val w = fgTensor.shape[2]
         fgBuffer.rewind(); maskBuffer.rewind()
         val pixels = IntArray(w * h)
         var i = 0
@@ -294,7 +296,14 @@ class PortraitSegmenter(private val context: Context) {
     }
 
     private fun getConfidentOriginalPixels(original: Bitmap, confidenceBitmap: Bitmap): Bitmap {
-        val scaled = Bitmap.createScaledBitmap(confidenceBitmap, original.width, original.height, true)
+        val rawScaled = Bitmap.createScaledBitmap(confidenceBitmap, original.width, original.height, true)
+        val scaled = if (rawScaled === confidenceBitmap || !rawScaled.isMutable) {
+            rawScaled.copy(Bitmap.Config.ARGB_8888, true).also {
+                if (rawScaled !== confidenceBitmap) rawScaled.recycle()
+            }
+        } else {
+            rawScaled
+        }
         val canvas = Canvas(scaled)
         val paint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
             xfermode = PorterDuffXfermode(PorterDuff.Mode.SRC_IN)
@@ -314,7 +323,7 @@ class PortraitSegmenter(private val context: Context) {
                 maskIdx = 1
                 shape = interp.getOutputTensor(maskIdx).shape()
             }
-            val maskW = shape[1]; val maskH = shape[2]
+            val maskH = shape[1]; val maskW = shape[2]
             val buf = raidOutputBuffers[maskIdx]!!.buffer
             buf.rewind()
             val maskValues = FloatArray(maskW * maskH)
@@ -329,7 +338,7 @@ class PortraitSegmenter(private val context: Context) {
             val scaledBitmap = Bitmap.createScaledBitmap(bitmap, maskW, maskH, true)
             val srcPixels = IntArray(maskW * maskH)
             scaledBitmap.getPixels(srcPixels, 0, maskW, 0, 0, maskW, maskH)
-            scaledBitmap.recycle()
+            if (scaledBitmap !== bitmap) scaledBitmap.recycle()
             val resultPixels = IntArray(maskW * maskH)
             for (i in srcPixels.indices) {
                 val alpha = (maskValues[i].coerceIn(0f, 1f) * 255f).roundToInt()
@@ -342,8 +351,8 @@ class PortraitSegmenter(private val context: Context) {
             if (scaled !== result) result.recycle()
             Log.d(TAG, "Fallback segmentation complete")
             scaled
-        } catch (e: Exception) {
-            Log.e(TAG, "Fallback segmentation failed", e)
+        } catch (t: Throwable) {
+            Log.e(TAG, "Fallback segmentation failed", t)
             null
         }
     }

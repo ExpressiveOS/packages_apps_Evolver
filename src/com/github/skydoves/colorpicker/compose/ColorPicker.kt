@@ -23,6 +23,7 @@ import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
@@ -64,14 +65,18 @@ internal fun ColorPicker(
 ) {
   var initialized by remember { mutableStateOf(false) }
 
+  val currentOnColorChanged by rememberUpdatedState(onColorChanged)
   val debounceDuration = controller.debounceDuration
   DisposableEffect(key1 = controller, key2 = debounceDuration) {
-    controller.coroutineScope.launch(Dispatchers.Main) {
+    val job = controller.coroutineScope.launch(Dispatchers.Main) {
       controller.getColorFlow(debounceDuration ?: 0).collect {
-        onColorChanged(it)
+        currentOnColorChanged(it)
       }
     }
-    onDispose { controller.releaseBitmap() }
+    onDispose {
+      job.cancel()
+      controller.releaseBitmap()
+    }
   }
 
   Canvas(
@@ -87,12 +92,12 @@ internal fun ColorPicker(
           }
         }
       }
-      .pointerInput(Unit) {
+      .pointerInput(controller) {
         detectTapGestures { offset ->
           controller.selectByCoordinate(offset, true)
         }
       }
-      .pointerInput(Unit) {
+      .pointerInput(controller) {
         detectDragGestures { change, _ ->
           controller.selectByCoordinate(change.position, true)
         }

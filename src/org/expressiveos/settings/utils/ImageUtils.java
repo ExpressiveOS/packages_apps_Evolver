@@ -19,6 +19,7 @@ import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.BitmapFactory;
 import android.net.Uri;
+import android.os.Environment;
 import android.util.Log;
 
 import java.io.File;
@@ -56,7 +57,7 @@ public class ImageUtils {
                     .format(new Date());
             String imageFileName = filePrefix + "_" + timeStamp + outputExtension;
 
-            File directory = new File("/sdcard/ExpressiveOS/" + featurePath);
+            File directory = new File(Environment.getExternalStorageDirectory(), "ExpressiveOS/" + featurePath);
             if (!directory.exists() && !directory.mkdirs()) {
                 Log.e(TAG, "Failed to create directory: " + directory.getAbsolutePath());
                 return null;

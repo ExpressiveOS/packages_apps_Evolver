@@ -58,7 +58,6 @@ public class WallpaperPreviewPreference extends Preference {
     public WallpaperPreviewPreference(Context context, AttributeSet attrs) {
         super(context, attrs);
         setLayoutResource(R.layout.preference_wallpaper_preview);
-        mExecutor = Executors.newSingleThreadExecutor();
         mHandler = new Handler(Looper.getMainLooper());
         mWallpaperManager = WallpaperManager.getInstance(context);
     }
@@ -99,7 +98,10 @@ public class WallpaperPreviewPreference extends Preference {
 
         mExecutor.execute(() -> {
             try {
-                Drawable lockDrawable = mWallpaperManager.getDrawable(WallpaperManager.FLAG_LOCK);
+                Drawable lockDrawable = null;
+                if (mWallpaperManager.getWallpaperId(WallpaperManager.FLAG_LOCK) > 0) {
+                    lockDrawable = mWallpaperManager.getDrawable(WallpaperManager.FLAG_LOCK);
+                }
                 if (lockDrawable instanceof BitmapDrawable) {
                     mLockWallpaper = ((BitmapDrawable) lockDrawable).getBitmap();
                 } else {
@@ -151,9 +153,12 @@ public class WallpaperPreviewPreference extends Preference {
         intent.setClassName("com.android.systemui",
             "com.android.systemui.lockglymps.LockGlympsService");
         intent.setAction("APPLY_NOW");
-        context.startService(intent);
+        try {
+            context.startService(intent);
+        } catch (Exception ignored) {}
 
         mHandler.postDelayed(() -> {
+            if (!mAttached) return;
             if (mApplyButton != null) {
                 mApplyButton.setEnabled(true);
                 mApplyButton.setText(R.string.lock_glymps_apply_now);

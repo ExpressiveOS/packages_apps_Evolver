@@ -17,6 +17,7 @@ package org.expressiveos.settings.fragments.quicksettings;
 
 import android.app.Activity;
 import android.content.ContentResolver;
+import android.content.ContentUris;
 import android.content.ContentValues;
 import android.content.Context;
 import android.content.Intent;
@@ -24,6 +25,8 @@ import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.UserHandle;
 import android.provider.MediaStore;
 import android.provider.Settings;
@@ -40,6 +43,7 @@ import com.android.settings.search.BaseSearchIndexProvider;
 import com.android.settings.SettingsPreferenceFragment;
 import com.android.settingslib.search.SearchIndexable;
 
+import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.util.ArrayList;
@@ -47,6 +51,8 @@ import java.util.List;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 @SearchIndexable
 public class QsHeaderImageSettings extends SettingsPreferenceFragment implements
@@ -59,8 +65,10 @@ public class QsHeaderImageSettings extends SettingsPreferenceFragment implements
     private static final String FILE_HEADER_SELECT = "file_header_select";
     private static final int REQUEST_PICK_IMAGE = 10001;
 
+    private static final String TAG = "QsHeaderImageSettings";
     private static final String QSHEADER_RELATIVE_PATH = "Pictures/QSHeader";
     private static final String QSHEADER_DISPLAY_NAME = "qs_header_image";
+    private static final long MAX_HEADER_IMAGE_BYTES = 20L * 1024L * 1024L; // 20 MiB
 
     private Preference mHeaderBrowse;
     private ListPreference mDaylightHeaderPack;
@@ -68,6 +76,8 @@ public class QsHeaderImageSettings extends SettingsPreferenceFragment implements
     private String mDaylightHeaderProvider;
     private Preference mFileHeader;
     private String mFileHeaderProvider;
+    private final Handler mMainHandler = new Handler(Looper.getMainLooper());
+    private ExecutorService mIoExecutor;
 
     @Override
     public void onCreate(Bundle icicle) {
@@ -92,8 +102,8 @@ public class QsHeaderImageSettings extends SettingsPreferenceFragment implements
 
         mDaylightHeaderProvider = "daylight";
         mFileHeaderProvider = "file";
-        String providerName = Settings.System.getString(resolver,
-                Settings.System.STATUS_BAR_CUSTOM_HEADER_PROVIDER);
+        String providerName = Settings.System.getStringForUser(resolver,
+                Settings.System.STATUS_BAR_CUSTOM_HEADER_PROVIDER, UserHandle.USER_CURRENT);
         if (providerName == null) {
             providerName = mDaylightHeaderProvider;
         }
@@ -111,13 +121,25 @@ public class QsHeaderImageSettings extends SettingsPreferenceFragment implements
     }
 
     private void updateHeaderProviderSummary() {
-        String settingHeaderPackage = Settings.System.getString(getContext().getContentResolver(),
-                Settings.System.STATUS_BAR_DAYLIGHT_HEADER_PACK);
+        Context context = getContext();
+        if (context == null || mDaylightHeaderPack == null) return;
+        String settingHeaderPackage = Settings.System.getStringForUser(context.getContentResolver(),
+                Settings.System.STATUS_BAR_DAYLIGHT_HEADER_PACK, UserHandle.USER_CURRENT);
         int valueIndex = mDaylightHeaderPack.findIndexOfValue(settingHeaderPackage);
         if (valueIndex >= 0) {
-            mDaylightHeaderPack.setValueIndex(valueIndex >= 0 ? valueIndex : 0);
+            mDaylightHeaderPack.setValueIndex(valueIndex);
             mDaylightHeaderPack.setSummary(mDaylightHeaderPack.getEntry());
         }
+    }
+
+    @Override
+    public void onDestroy() {
+        mMainHandler.removeCallbacksAndMessages(null);
+        if (mIoExecutor != null) {
+            mIoExecutor.shutdownNow();
+            mIoExecutor = null;
+        }
+        super.onDestroy();
     }
 
     @Override
@@ -130,8 +152,9 @@ public class QsHeaderImageSettings extends SettingsPreferenceFragment implements
                 if (dhvalueIndex < 0) {
                     return false;
                 }
-                Settings.System.putString(resolver,
-                        Settings.System.STATUS_BAR_DAYLIGHT_HEADER_PACK, dhvalue);
+                Settings.System.putStringForUser(resolver,
+                        Settings.System.STATUS_BAR_DAYLIGHT_HEADER_PACK, dhvalue,
+                        UserHandle.USER_CURRENT);
                 mDaylightHeaderPack.setSummary(mDaylightHeaderPack.getEntries()[dhvalueIndex]);
                 return true;
 
@@ -141,8 +164,9 @@ public class QsHeaderImageSettings extends SettingsPreferenceFragment implements
                 if (valueIndex < 0) {
                     return false;
                 }
-                Settings.System.putString(resolver,
-                        Settings.System.STATUS_BAR_CUSTOM_HEADER_PROVIDER, value);
+                Settings.System.putStringForUser(resolver,
+                        Settings.System.STATUS_BAR_CUSTOM_HEADER_PROVIDER, value,
+                        UserHandle.USER_CURRENT);
                 mHeaderProvider.setSummary(mHeaderProvider.getEntries()[valueIndex]);
                 mDaylightHeaderPack.setEnabled(value.equals(mDaylightHeaderProvider));
                 mHeaderBrowse.setEnabled(
@@ -243,28 +267,60 @@ public class QsHeaderImageSettings extends SettingsPreferenceFragment implements
         Uri inUri = data.getData();
         if (inUri == null) return;
 
-        ContentResolver cr = getContext().getContentResolver();
-
-        deleteExistingHeaderImages(cr);
-
-        Uri outUri = createHeaderImage(cr, inUri);
-        if (outUri != null) {
-            Settings.System.putString(cr,
-                    Settings.System.STATUS_BAR_FILE_HEADER_IMAGE,
-                    outUri.toString());
+        Context context = getContext();
+        if (context == null) return;
+        final Context appContext = context.getApplicationContext();
+        if (mIoExecutor == null || mIoExecutor.isShutdown()) {
+            mIoExecutor = Executors.newSingleThreadExecutor();
         }
+        mIoExecutor.execute(() -> {
+            ContentResolver cr = appContext.getContentResolver();
+            Uri outUri = createHeaderImage(cr, inUri);
+            if (outUri != null) {
+                Settings.System.putStringForUser(cr,
+                        Settings.System.STATUS_BAR_FILE_HEADER_IMAGE,
+                        outUri.toString(), UserHandle.USER_CURRENT);
+                long keepId = -1L;
+                try {
+                    keepId = ContentUris.parseId(outUri);
+                } catch (Exception ignored) {}
+                deleteOldHeaderImages(cr, keepId);
+            } else {
+                mMainHandler.post(() -> {
+                    Context ctx = getContext();
+                    if (isAdded() && ctx != null) {
+                        Toast.makeText(ctx, R.string.quick_settings_header_image_error,
+                                Toast.LENGTH_SHORT).show();
+                    }
+                });
+            }
+        });
     }
 
-    private void deleteExistingHeaderImages(ContentResolver cr) {
+    private void deleteOldHeaderImages(ContentResolver cr, long keepId) {
         final Uri collection = MediaStore.Images.Media.EXTERNAL_CONTENT_URI;
 
-        final String selection =
-                MediaStore.MediaColumns.RELATIVE_PATH + "=? AND " +
-                MediaStore.MediaColumns.DISPLAY_NAME + " LIKE ?";
-        final String[] args = new String[] {
-                QSHEADER_RELATIVE_PATH + "/",
-                QSHEADER_DISPLAY_NAME + "%"
-        };
+        final String selection;
+        final String[] args;
+        if (keepId >= 0L) {
+            selection =
+                    MediaStore.MediaColumns.RELATIVE_PATH + "=? AND " +
+                    MediaStore.MediaColumns.DISPLAY_NAME + " LIKE ? AND " +
+                    MediaStore.MediaColumns._ID + "!=?";
+            args = new String[] {
+                    QSHEADER_RELATIVE_PATH + "/",
+                    QSHEADER_DISPLAY_NAME + "%",
+                    String.valueOf(keepId)
+            };
+        } else {
+            selection =
+                    MediaStore.MediaColumns.RELATIVE_PATH + "=? AND " +
+                    MediaStore.MediaColumns.DISPLAY_NAME + " LIKE ?";
+            args = new String[] {
+                    QSHEADER_RELATIVE_PATH + "/",
+                    QSHEADER_DISPLAY_NAME + "%"
+            };
+        }
 
         try {
             cr.delete(collection, selection, args);
@@ -296,7 +352,12 @@ public class QsHeaderImageSettings extends SettingsPreferenceFragment implements
 
                 byte[] buf = new byte[8192];
                 int len;
+                long total = 0L;
                 while ((len = in.read(buf)) > 0) {
+                    total += len;
+                    if (total > MAX_HEADER_IMAGE_BYTES) {
+                        throw new IOException("Header image exceeds size limit");
+                    }
                     out.write(buf, 0, len);
                 }
                 out.flush();
@@ -308,6 +369,7 @@ public class QsHeaderImageSettings extends SettingsPreferenceFragment implements
 
             return outUri;
         } catch (Exception e) {
+            Log.w(TAG, "Failed to copy QS header image", e);
             if (outUri != null) {
                 try { cr.delete(outUri, null, null); } catch (Exception ignored) {}
             }

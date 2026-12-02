@@ -56,6 +56,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.produceState
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
@@ -72,6 +73,7 @@ import androidx.compose.ui.input.nestedscroll.nestedScroll
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.compose.ui.res.stringResource
@@ -95,7 +97,10 @@ import com.android.settings.search.BaseSearchIndexProvider
 import com.android.settings.widget.scrollbar
 import com.android.settingslib.search.SearchIndexable
 import com.android.settingslib.search.SearchIndexableRaw
+import com.android.settingslib.spa.framework.theme.settingsCardBackground
 import kotlin.math.roundToInt
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.withContext
 import org.expressiveos.settings.fragments.miscellaneous.ExpressiveCorners
 import org.expressiveos.settings.fragments.miscellaneous.ExpressiveTheme
 import org.expressiveos.settings.fragments.miscellaneous.insetFocusRing
@@ -206,15 +211,24 @@ fun ClockPickerScreen(
     val context = LocalContext.current
     val hostView = LocalView.current
 
-    val wallpaperBitmap: ImageBitmap? = remember {
-        runCatching {
-            val wm = WallpaperManager.getInstance(context)
-            (wm.getDrawable(WallpaperManager.FLAG_LOCK)
-                ?: wm.getDrawable(WallpaperManager.FLAG_SYSTEM))
-                ?.toBitmap(240, 480)
-                ?.asImageBitmap()
-        }.getOrNull()
+    val wallpaperBitmap: ImageBitmap? by produceState<ImageBitmap?>(initialValue = null, context) {
+        value = withContext(Dispatchers.IO) {
+            runCatching {
+                val wm = WallpaperManager.getInstance(context)
+                val flag = if (wm.getWallpaperId(WallpaperManager.FLAG_LOCK) > 0) {
+                    WallpaperManager.FLAG_LOCK
+                } else {
+                    WallpaperManager.FLAG_SYSTEM
+                }
+                val drawable = when (val live = wm.getWallpaperInfo(flag)) {
+                    null -> wm.getDrawable(flag)
+                    else -> live.loadThumbnail(context.packageManager)
+                }
+                drawable?.toBitmap(240, 480)?.asImageBitmap()
+            }.getOrNull()
+        }
     }
+    val isLargeFont = LocalDensity.current.fontScale > 1.3f
 
     val nestedScrollInterop = remember(hostView) {
         ComposeToViewNestedScrollBridge(hostView)
@@ -231,7 +245,7 @@ fun ClockPickerScreen(
         val gridState = rememberLazyGridState()
         LazyVerticalGrid(
             state = gridState,
-            columns = GridCells.Fixed(3),
+            columns = GridCells.Fixed(if (isLargeFont) 2 else 3),
             contentPadding = PaddingValues(
                 start = 12.dp,
                 end = 12.dp,
@@ -266,18 +280,47 @@ fun ClockPickerScreen(
                                 style = MaterialTheme.typography.bodySmall,
                                 color = MaterialTheme.colorScheme.onSecondaryContainer.copy(alpha = 0.85f),
                             )
-                            Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                                FilledTonalButton(
-                                    onClick = { onApply(0) },
-                                    modifier = Modifier.heightIn(min = 48.dp),
-                                ) {
-                                    Text(stringResource(R.string.clock_picker_use_default_action))
+                            if (isLargeFont) {
+                                Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    FilledTonalButton(
+                                        onClick = { onApply(0) },
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 48.dp),
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.clock_picker_use_default_action),
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
+                                    TextButton(
+                                        onClick = onCustomize,
+                                        modifier = Modifier
+                                            .fillMaxWidth()
+                                            .heightIn(min = 48.dp),
+                                    ) {
+                                        Text(
+                                            text = stringResource(R.string.clock_picker_customize_action),
+                                            maxLines = 2,
+                                            overflow = TextOverflow.Ellipsis,
+                                        )
+                                    }
                                 }
-                                TextButton(
-                                    onClick = onCustomize,
-                                    modifier = Modifier.heightIn(min = 48.dp),
-                                ) {
-                                    Text(stringResource(R.string.clock_picker_customize_action))
+                            } else {
+                                Row(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                                    FilledTonalButton(
+                                        onClick = { onApply(0) },
+                                        modifier = Modifier.heightIn(min = 48.dp),
+                                    ) {
+                                        Text(stringResource(R.string.clock_picker_use_default_action))
+                                    }
+                                    TextButton(
+                                        onClick = onCustomize,
+                                        modifier = Modifier.heightIn(min = 48.dp),
+                                    ) {
+                                        Text(stringResource(R.string.clock_picker_customize_action))
+                                    }
                                 }
                             }
                         }
@@ -328,11 +371,11 @@ private fun ClockItem(
     wallpaper: ImageBitmap?,
     onClick: () -> Unit
 ) {
+    val cardBg = MaterialTheme.colorScheme.settingsCardBackground
     Card(
         onClick = onClick,
         modifier = Modifier
             .fillMaxWidth()
-            .height(220.dp)
             .insetFocusRing(ExpressiveCorners.single)
             .semantics { selected = isSelected },
         shape = ExpressiveCorners.single,
@@ -340,15 +383,15 @@ private fun ClockItem(
             BorderStroke(2.dp, MaterialTheme.colorScheme.primary)
         } else null,
         colors = CardDefaults.cardColors(
-            containerColor = MaterialTheme.colorScheme.surfaceContainerHigh
+            containerColor = cardBg
         )
     ) {
-        Column(modifier = Modifier.fillMaxSize()) {
+        Column(modifier = Modifier.fillMaxWidth()) {
 
             Box(
                 modifier = Modifier
-                    .weight(1f)
                     .fillMaxWidth()
+                    .height(176.dp)
             ) {
                 if (wallpaper != null) {
                     Image(
@@ -364,8 +407,8 @@ private fun ClockItem(
                         .fillMaxSize()
                         .background(
                             Brush.verticalGradient(
-                                0f to Color.Black.copy(alpha = 0.35f),
-                                1f to Color.Black.copy(alpha = 0.20f),
+                                0f to Color.Black.copy(alpha = 0.60f),
+                                1f to Color.Black.copy(alpha = 0.32f),
                             )
                         )
                 )
@@ -379,7 +422,9 @@ private fun ClockItem(
                             isFocusable = false
                             descendantFocusability = ViewGroup.FOCUS_BLOCK_DESCENDANTS
 
-                            LayoutInflater.from(ctx).inflate(layoutRes, this, true)
+                            runCatching {
+                                LayoutInflater.from(ctx).inflate(layoutRes, this, true)
+                            }
 
                             if (childCount > 0) {
                                 val child = getChildAt(0)
@@ -413,12 +458,12 @@ private fun ClockItem(
                 text = name,
                 modifier = Modifier
                     .fillMaxWidth()
-                    .background(MaterialTheme.colorScheme.surfaceContainerHigh)
+                    .background(cardBg)
                     .padding(horizontal = 6.dp, vertical = 8.dp),
                 color = MaterialTheme.colorScheme.onSurface,
                 fontSize = 11.sp,
                 textAlign = TextAlign.Center,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis
             )
         }

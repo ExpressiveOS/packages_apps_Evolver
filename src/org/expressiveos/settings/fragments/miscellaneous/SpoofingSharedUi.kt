@@ -68,6 +68,7 @@ import com.android.settings.R
 import com.android.settingslib.spa.framework.theme.SettingsShape
 import com.android.settingslib.spa.framework.theme.SettingsSpace
 import com.android.settingslib.spa.framework.theme.isSpaExpressiveEnabled
+import com.android.settingslib.spa.framework.theme.settingsCardBackground
 import java.util.Locale
 
 // ---------------------------------------------------------------------------
@@ -289,7 +290,7 @@ fun ExpressiveHeaderCard(
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = ExpressiveCorners.single,
-        color = MaterialTheme.colorScheme.surfaceBright,
+        color = MaterialTheme.colorScheme.settingsCardBackground,
     ) {
         Row(
             modifier = Modifier
@@ -317,7 +318,7 @@ fun ExpressiveHeaderCard(
                 Text(
                     text = title,
                     style = MaterialTheme.typography.titleLargeEmphasized,
-                    maxLines = 1,
+                    maxLines = 2,
                     overflow = TextOverflow.Ellipsis,
                 )
                 Text(
@@ -419,7 +420,7 @@ fun ExpressiveEmptyState(
     Surface(
         modifier = modifier.fillMaxWidth(),
         shape = ExpressiveCorners.single,
-        color = MaterialTheme.colorScheme.surfaceBright,
+        color = MaterialTheme.colorScheme.settingsCardBackground,
     ) {
         Column(
             modifier = Modifier

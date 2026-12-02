@@ -89,6 +89,7 @@ import androidx.fragment.app.Fragment
 import com.android.settings.R
 import com.android.settingslib.spa.framework.theme.SettingsShape
 import com.android.settingslib.spa.framework.theme.SettingsSpace
+import com.android.settingslib.spa.framework.theme.settingsCardBackground
 import com.android.settingslib.spa.widget.dialog.getDialogWidth
 import com.android.settingslib.spa.widget.ui.CategoryTitle
 import kotlinx.coroutines.Dispatchers
@@ -339,7 +340,7 @@ private fun AppSpoofingContent(context: Context) {
                                             showAddCustomProfileDialog = true
                                             showModelDialog = false
                                         }) {
-                                            Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(20.dp))
+                                            Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.edit), modifier = Modifier.size(20.dp))
                                         }
                                         IconButton(shapes = IconButtonDefaults.shapes(), modifier = Modifier.iconButtonFocusRing(), onClick = {
                                             val newList = customProfiles.filter { it.id != profile.id }
@@ -351,7 +352,7 @@ private fun AppSpoofingContent(context: Context) {
                                                 persistConfigured()
                                             }
                                         }) {
-                                            Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(20.dp))
+                                            Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.action_delete), modifier = Modifier.size(20.dp))
                                         }
                                     },
                                 )
@@ -572,7 +573,7 @@ private fun AppConfigCard(
                 onLongClick = onLongPress
             ),
         shape = shapes.shape,
-        color = MaterialTheme.colorScheme.surfaceBright
+        color = MaterialTheme.colorScheme.settingsCardBackground
     ) {
         Column(modifier = Modifier.padding(SettingsSpace.small1)) {
             Row(
@@ -589,7 +590,7 @@ private fun AppConfigCard(
                     Text(
                         text = app.label,
                         style = MaterialTheme.typography.titleMediumEmphasized,
-                        maxLines = 1,
+                        maxLines = 2,
                         overflow = TextOverflow.Ellipsis
                     )
                     Text(
@@ -718,7 +719,7 @@ private fun AddAppDialog(
                     Text(stringResource(R.string.app_spoofing_add_apps))
                     Box {
                         IconButton(shapes = IconButtonDefaults.shapes(), modifier = Modifier.iconButtonFocusRing(), onClick = { showMenu = true }) {
-                            Icon(Icons.Default.MoreVert, contentDescription = null)
+                            Icon(Icons.Default.MoreVert, contentDescription = stringResource(R.string.common_more_options))
                         }
                         DropdownMenuPopup(expanded = showMenu, onDismissRequest = { showMenu = false }) {
                             DropdownMenuGroup(shapes = expressiveMenuGroupShapes()) {
@@ -908,14 +909,14 @@ private fun AddAppDialog(
                                                 customProfileToEdit = profile
                                                 showAddCustomProfileDialog = true
                                             }) {
-                                                Icon(Icons.Default.Edit, contentDescription = null, modifier = Modifier.size(20.dp))
+                                                Icon(Icons.Default.Edit, contentDescription = stringResource(R.string.edit), modifier = Modifier.size(20.dp))
                                             }
                                             IconButton(shapes = IconButtonDefaults.shapes(), modifier = Modifier.iconButtonFocusRing(), onClick = {
                                                 val newList = customProfilesList.filter { it.id != profile.id }
                                                 onWriteCustomProfiles(newList)
                                                 customProfilesList = newList
                                             }) {
-                                                Icon(Icons.Default.Delete, contentDescription = null, modifier = Modifier.size(20.dp))
+                                                Icon(Icons.Default.Delete, contentDescription = stringResource(R.string.action_delete), modifier = Modifier.size(20.dp))
                                             }
                                         },
                                     )

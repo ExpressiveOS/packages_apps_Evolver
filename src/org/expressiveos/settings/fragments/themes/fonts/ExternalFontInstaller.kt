@@ -23,6 +23,8 @@ import android.graphics.fonts.FontFileUtil
 import android.graphics.fonts.FontManager
 import android.graphics.fonts.FontStyle
 import android.net.Uri
+import android.os.Handler
+import android.os.Looper
 import android.os.ParcelFileDescriptor
 import android.os.ServiceManager
 import android.os.UserHandle
@@ -251,7 +253,14 @@ class ExternalFontInstaller(private val context: Context) {
     }
 
     private fun showToast(resId: Int) {
-        Toast.makeText(context, resId, Toast.LENGTH_SHORT).show()
+        val appContext = context.applicationContext ?: context
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            Toast.makeText(appContext, resId, Toast.LENGTH_SHORT).show()
+        } else {
+            Handler(Looper.getMainLooper()).post {
+                Toast.makeText(appContext, resId, Toast.LENGTH_SHORT).show()
+            }
+        }
     }
 
     fun resetFontUpdates() {

@@ -88,21 +88,34 @@ internal fun Slider(
   getGradientColors: ColorPickerController.() -> List<Color>,
 ) {
   val density = LocalDensity.current
-  var background: ImageBitmap? = null
-  val borderPaint = Paint().apply {
-    style = PaintingStyle.Stroke
-    strokeWidth = with(density) { borderSize.toPx() }
-    color = borderColor
+  var sliderSize by remember { mutableStateOf(IntSize.Zero) }
+  val borderStrokeWidth = with(density) { borderSize.toPx() }
+  val borderPaint = remember(borderStrokeWidth, borderColor) {
+    Paint().apply {
+      style = PaintingStyle.Stroke
+      strokeWidth = borderStrokeWidth
+      color = borderColor
+    }
   }
-  val colorPaint = Paint().apply {
-    color = controller.pureSelectedColor.value
-  }
+  val colorPaint = remember { Paint() }
   val wheelRadiusPx = with(density) { wheelRadius.toPx() }
+  val background = remember(sliderSize, borderRadius, borderPaint, drawBackground) {
+    if (sliderSize.width > 0 && sliderSize.height > 0) {
+      ImageBitmap.fromDrawing(sliderSize) {
+        drawBackground(sliderSize)
+        drawRoundRect(sliderSize, borderRadius.value, borderPaint)
+      }
+    } else {
+      null
+    }
+  }
 
   var isInitialized by remember { mutableStateOf(false) }
 
   fun setValue(wheelPoint: Float) {
-    val position = background?.width?.toFloat()?.let { wheelPoint / it } ?: 0f
+    val width = sliderSize.width
+    if (width <= 0) return
+    val position = wheelPoint / width.toFloat()
     controller.setValue(position.coerceIn(0f, 1f), true)
   }
 
@@ -111,17 +124,14 @@ internal fun Slider(
       .fillMaxWidth()
       .clip(RoundedCornerShape(borderRadius))
       .onSizeChanged { size ->
-        if (size.width != 0 && size.height != 0) {
-          background = ImageBitmap.fromDrawing(size) {
-            drawBackground(size)
-            drawRoundRect(size, borderRadius.value, borderPaint)
-          }
+        if (size.width > 0 && size.height > 0) {
+          sliderSize = size
         }
       }
-      .pointerInput(Unit) {
+      .pointerInput(controller) {
         detectHorizontalDragGestures { change, _ -> setValue(change.position.x) }
       }
-      .pointerInput(Unit) { detectTapGestures { offset -> setValue(offset.x) } },
+      .pointerInput(controller) { detectTapGestures { offset -> setValue(offset.x) } },
   ) {
     drawIntoCanvas { canvas ->
       background?.let {
@@ -132,6 +142,7 @@ internal fun Slider(
 
         // draw a linear gradient color shader.
         val halfHeight = height * 0.5f
+        colorPaint.color = controller.pureSelectedColor.value
         colorPaint.shader = LinearGradientShader(
           colors = controller.getGradientColors(),
           from = Offset(0f, halfHeight),

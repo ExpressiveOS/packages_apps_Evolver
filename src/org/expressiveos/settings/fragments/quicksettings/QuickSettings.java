@@ -88,6 +88,7 @@ public class QuickSettings extends SettingsPreferenceFragment implements
         addPreferencesFromResource(R.xml.studio_settings_quick_settings);
 
         final Context context = getContext();
+        if (context == null) return;
         final ContentResolver resolver = context.getContentResolver();
 
         final PreferenceCategory brightnessCategory = findPreference(QS_BRIGHTNESS_CATEGORY);
@@ -99,25 +100,38 @@ public class QuickSettings extends SettingsPreferenceFragment implements
         }
 
         mShowBrightnessSlider = findPreference(KEY_SHOW_BRIGHTNESS_SLIDER);
-        mShowBrightnessSlider.setOnPreferenceChangeListener(this);
+        if (mShowBrightnessSlider != null) {
+            mShowBrightnessSlider.setOnPreferenceChangeListener(this);
+        }
         boolean showSlider = Settings.Secure.getIntForUser(resolver,
                 KEY_SHOW_BRIGHTNESS_SLIDER, 1, UserHandle.USER_CURRENT) > 0;
 
         mVolumeSliderMode = findPreference(KEY_SHOW_VOLUME_SLIDER);
-        mVolumeSliderMode.setEnabled(showSlider);
+        if (mVolumeSliderMode != null) {
+            mVolumeSliderMode.setEnabled(showSlider);
+        }
 
         mBrightnessSliderPosition = findPreference(KEY_BRIGHTNESS_SLIDER_POSITION);
-        mBrightnessSliderPosition.setEnabled(showSlider);
+        if (mBrightnessSliderPosition != null) {
+            mBrightnessSliderPosition.setEnabled(showSlider);
+        }
 
         mBrightnessSliderHaptic = findPreference(KEY_BRIGHTNESS_SLIDER_HAPTIC);
         mQsTileHaptic = findPreference(KEY_QS_TILE_HAPTIC);
         boolean hapticAvailable = DeviceUtils.hasVibrator(context);
 
         if (hapticAvailable) {
-            mBrightnessSliderHaptic.setEnabled(showSlider);
+            if (mBrightnessSliderHaptic != null) {
+                mBrightnessSliderHaptic.setEnabled(showSlider);
+                mBrightnessSliderHaptic.setOnPreferenceChangeListener(this);
+            }
         } else {
-            brightnessCategory.removePreference(mBrightnessSliderHaptic);
-            tileCategory.removePreference(mQsTileHaptic);
+            if (brightnessCategory != null && mBrightnessSliderHaptic != null) {
+                brightnessCategory.removePreference(mBrightnessSliderHaptic);
+            }
+            if (tileCategory != null && mQsTileHaptic != null) {
+                tileCategory.removePreference(mQsTileHaptic);
+            }
         }
 
         mShowAutoBrightness = findPreference(KEY_SHOW_AUTO_BRIGHTNESS);
@@ -125,34 +139,27 @@ public class QuickSettings extends SettingsPreferenceFragment implements
                 com.android.internal.R.bool.config_automatic_brightness_available);
 
         if (automaticAvailable) {
-            mShowAutoBrightness.setEnabled(showSlider);
-        } else {
+            if (mShowAutoBrightness != null) {
+                mShowAutoBrightness.setEnabled(showSlider);
+            }
+        } else if (brightnessCategory != null && mShowAutoBrightness != null) {
             brightnessCategory.removePreference(mShowAutoBrightness);
         }
 
         mShowRingerMode = findPreference(KEY_SHOW_RINGER_MODE);
-        mShowRingerMode.setEnabled(showSlider);
+        if (mShowRingerMode != null) {
+            mShowRingerMode.setEnabled(showSlider);
+        }
 
         mCompactMediaPlayer = findPreference(KEY_COMPACT_MEDIA_PLAYER_ENABLED);
-        mCompactMediaPlayer.setOnPreferenceChangeListener(this);
-
-//        mQsShowMediaPlayer = findPreference(KEY_QS_SHOW_MEDIA_PLAYER);
-//        mQsShowMediaPlayer.setOnPreferenceChangeListener(this);
-
-//        mQsWidgetPanel = findPreference(KEY_QS_WIDGET_PANEL);
-//        mQsWidgetPanel.setOnPreferenceChangeListener(this);
-//        mQsWidgetIosMusic = findPreference(KEY_QS_WIDGET_IOS_MUSIC);
-//        mQsWidgetSliderCorner = findPreference(KEY_QS_WIDGET_SLIDER_CORNER);
-//        updateWidgetPanelDependencies();
-
-//        mSingleQsToneEnabled = findPreference(KEY_SINGLE_QS_TONE_ENABLED);
-//        mSingleQsToneEnabled.setOnPreferenceChangeListener(this);
-
-//        mQsTileAlternateColor = findPreference(KEY_QS_TILE_ALTERNATE_COLOR);
-//        mQsTileAlternateColor.setOnPreferenceChangeListener(this);
+        if (mCompactMediaPlayer != null) {
+            mCompactMediaPlayer.setOnPreferenceChangeListener(this);
+        }
 
         mQsPanelStyle = findPreference(KEY_QS_PANEL_STYLE);
-        mQsPanelStyle.setOnPreferenceChangeListener(this);
+        if (mQsPanelStyle != null) {
+            mQsPanelStyle.setOnPreferenceChangeListener(this);
+        }
         mQsTileShape = findPreference(KEY_QS_TILE_SHAPE);
         mQsTileIconShape = findPreference(KEY_QS_TILE_ICON_SHAPE);
         mQsTileLabelHide = findPreference(KEY_QS_TILE_LABEL_HIDE);
@@ -187,26 +194,41 @@ public class QuickSettings extends SettingsPreferenceFragment implements
 
     @Override
     public boolean onPreferenceChange(Preference preference, Object newValue) {
-        ContentResolver resolver = getContext().getContentResolver();
-
         if (preference == mShowBrightnessSlider) {
-            int value = Integer.parseInt((String) newValue);
-            mBrightnessSliderPosition.setEnabled(value > 0);
-            mVolumeSliderMode.setEnabled(value > 0);
+            if (!(newValue instanceof String)) return false;
+            final int value;
+            try {
+                value = Integer.parseInt((String) newValue);
+            } catch (NumberFormatException e) {
+                return false;
+            }
+            if (mBrightnessSliderPosition != null)
+                mBrightnessSliderPosition.setEnabled(value > 0);
+            if (mVolumeSliderMode != null)
+                mVolumeSliderMode.setEnabled(value > 0);
             if (mBrightnessSliderHaptic != null)
                 mBrightnessSliderHaptic.setEnabled(value > 0);
             if (mShowAutoBrightness != null)
                 mShowAutoBrightness.setEnabled(value > 0);
-            mShowRingerMode.setEnabled(value > 0);
+            if (mShowRingerMode != null)
+                mShowRingerMode.setEnabled(value > 0);
             return true;
         } else if (preference == mQsPanelStyle) {
-            int value = Integer.parseInt((String) newValue);
+            if (!(newValue instanceof String)) return false;
+            final int value;
+            try {
+                value = Integer.parseInt((String) newValue);
+            } catch (NumberFormatException e) {
+                return false;
+            }
             updatePanelStylePrefs(value);
             return true;
         } else if (preference == mCompactMediaPlayer
                 || preference == mBrightnessSliderHaptic
                 || preference == mMediaWaveformSeekBar) {
-            SystemUtils.showSystemUiRestartDialog(getActivity());
+            if (getActivity() != null) {
+                SystemUtils.showSystemUiRestartDialog(getActivity());
+            }
             return true;
         }
         return false;

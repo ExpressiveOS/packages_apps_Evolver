@@ -40,6 +40,7 @@ import androidx.preference.PreferenceManager
 import com.android.internal.util.expressiveos.ThemeUtils
 import com.android.internal.util.expressiveos.ThemeUtils.FONT_KEY
 import com.android.settings.R
+import com.android.settingslib.spa.framework.theme.settingsCardBackground
 import kotlinx.coroutines.launch
 import org.expressiveos.settings.fragments.miscellaneous.ExpressiveCorners
 import org.expressiveos.settings.fragments.miscellaneous.ExpressiveDialog
@@ -81,7 +82,7 @@ class FontsPickerPreference @JvmOverloads constructor(
         loadCustomFontState()
         updateSummary()
 
-        val activity = context as? FragmentActivity ?: return
+        val activity = context.findFragmentActivity() ?: return
         fontPickerLauncher = activity.activityResultRegistry.register(
             "font_picker_${key}",
             ActivityResultContracts.OpenDocument()
@@ -91,6 +92,7 @@ class FontsPickerPreference @JvmOverloads constructor(
     }
 
     override fun onDetached() {
+        mainHandler.removeCallbacksAndMessages(null)
         dialog?.dismiss()
         dialog = null
         fontPickerLauncher?.unregister()
@@ -286,7 +288,7 @@ class FontsPickerPreference @JvmOverloads constructor(
                     Column(Modifier.expressiveVerticalScroll()) {
                         Surface(
                             shape = ExpressiveCorners.single,
-                            color = MaterialTheme.colorScheme.surfaceBright,
+                            color = MaterialTheme.colorScheme.settingsCardBackground,
                             border = BorderStroke(1.dp, MaterialTheme.colorScheme.outlineVariant),
                             modifier = Modifier.fillMaxWidth(),
                         ) {

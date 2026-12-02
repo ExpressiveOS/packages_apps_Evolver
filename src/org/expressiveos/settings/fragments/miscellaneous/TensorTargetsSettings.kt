@@ -139,6 +139,7 @@ private fun TensorTargetsContent(context: android.content.Context) {
     var showSystemApps by remember { mutableStateOf(false) }
     var isLoading by remember { mutableStateOf(true) }
     val allApps = remember { mutableStateListOf<AppListEntry>() }
+    var preservedTargets by remember { mutableStateOf<Set<String>>(emptySet()) }
 
     val hiddenApps = remember {
         context.resources.getStringArray(R.array.tensor_targets_hidden_apps).toSet()
@@ -165,9 +166,8 @@ private fun TensorTargetsContent(context: android.content.Context) {
         )
     }
 
-    fun applyChange(packageName: String) {
-        val current = allApps.filter { it.isSelected }.map { it.packageName }.toSet()
-        writeTargetsSet(current)
+    fun applyChange(targetsSnapshot: Set<String>, packageName: String) {
+        writeTargetsSet(targetsSnapshot)
         stopPackage(activityManager, packageName)
     }
 
@@ -204,9 +204,13 @@ private fun TensorTargetsContent(context: android.content.Context) {
                     )
                 }
 
+            val shownPkgs = installed.map { it.packageName }.toSet()
+            val hiddenPreserved = targetsSet - shownPkgs
+
             withContext(Dispatchers.Main) {
                 allApps.clear()
                 allApps.addAll(installed)
+                preservedTargets = hiddenPreserved
                 isLoading = false
             }
         }
@@ -254,9 +258,9 @@ private fun TensorTargetsContent(context: android.content.Context) {
                         Settings.Secure.PI_TENSOR_SPOOF,
                         if (checked) 1 else 0,
                     )
+                    val toKill = allApps.filter { it.isSelected }.map { it.packageName }.toSet()
                     scope.launch(Dispatchers.IO) {
-                        killPackages(activityManager, allApps.filter { it.isSelected }
-                            .map { it.packageName }.toSet())
+                        killPackages(activityManager, toKill)
                     }
                 },
             ) {
@@ -285,13 +289,21 @@ private fun TensorTargetsContent(context: android.content.Context) {
                         showSystemApps = showSystemApps,
                         onToggleSystemApps = { showSystemApps = !showSystemApps },
                         onSelectAll = {
+                            val newlySelected = mutableSetOf<String>()
                             filteredApps.forEach { app ->
                                 val i = allApps.indexOfFirst {
                                     it.packageName == app.packageName }
                                 if (i >= 0 && !allApps[i].isSelected) {
                                     allApps[i] = allApps[i].copy(isSelected = true)
-                                    scope.launch(Dispatchers.IO) {
-                                        applyChange(app.packageName) }
+                                    newlySelected.add(app.packageName)
+                                }
+                            }
+                            if (newlySelected.isNotEmpty()) {
+                                val snapshot = allApps.filter { it.isSelected }
+                                    .map { it.packageName }.toSet() + preservedTargets
+                                scope.launch(Dispatchers.IO) {
+                                    writeTargetsSet(snapshot)
+                                    killPackages(activityManager, newlySelected)
                                 }
                             }
                         },
@@ -301,6 +313,8 @@ private fun TensorTargetsContent(context: android.content.Context) {
                                     isSelected = defaultApps.contains(allApps[i].packageName),
                                 )
                             }
+                            val shownPkgs = allApps.map { it.packageName }.toSet()
+                            preservedTargets = defaultApps - shownPkgs
                             scope.launch(Dispatchers.IO) {
                                 writeTargetsSet(defaultApps)
                                 killPackages(activityManager, defaultApps)
@@ -344,12 +358,15 @@ private fun TensorTargetsContent(context: android.content.Context) {
                                     shapes = ListItemDefaults.segmentedShapes(index = index, count = filteredApps.size),
                                     enabled = globalEnabled,
                                     onToggle = { nowTargeted ->
+                                        if (isLoading) return@AppPickerItem
                                         val index = allApps.indexOfFirst {
                                             it.packageName == app.packageName }
                                         if (index < 0) return@AppPickerItem
                                         allApps[index] = allApps[index].copy(isSelected = nowTargeted)
+                                        val snapshot = allApps.filter { it.isSelected }
+                                            .map { it.packageName }.toSet() + preservedTargets
                                         scope.launch(Dispatchers.IO) {
-                                            applyChange(app.packageName)
+                                            applyChange(snapshot, app.packageName)
                                         }
                                     },
                                 )

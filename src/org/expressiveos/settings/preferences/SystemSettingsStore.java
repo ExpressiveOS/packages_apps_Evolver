@@ -36,7 +36,7 @@ public class SystemSettingsStore extends androidx.preference.PreferenceDataStore
     }
 
     public String getString(String key, String defValue) {
-        String result = Settings.System.getString(mContentResolver, key);
+        String result = Settings.System.getStringForUser(mContentResolver, key, UserHandle.USER_CURRENT);
         return result == null ? defValue : result;
     }
 
@@ -57,6 +57,6 @@ public class SystemSettingsStore extends androidx.preference.PreferenceDataStore
     }
 
     public void putString(String key, String value) {
-        Settings.System.putString(mContentResolver, key, value);
+        Settings.System.putStringForUser(mContentResolver, key, value, UserHandle.USER_CURRENT);
     }
 }

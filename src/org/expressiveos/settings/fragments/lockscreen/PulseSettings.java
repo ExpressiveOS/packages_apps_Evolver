@@ -92,8 +92,9 @@ public class PulseSettings extends SettingsPreferenceFragment implements
 
         updatePreferenceVisibility();
 
-        boolean hapticAvailable = DeviceUtils.hasVibrator(getContext());
-        if (!hapticAvailable) {
+        Context context = getContext();
+        boolean hapticAvailable = context != null && DeviceUtils.hasVibrator(context);
+        if (!hapticAvailable && mPulseBassHaptics != null) {
             mPulseBassHaptics.setVisible(false);
         }
 
@@ -151,40 +152,59 @@ public class PulseSettings extends SettingsPreferenceFragment implements
     }
 
     private void updateAmbientPreference(boolean state) {
+        if (mPulseShowOnAmbient == null) return;
         mPulseShowOnAmbient.setEnabled(state);
-        mPulseShowOnAmbient.setSummary(state ? R.string.pulse_show_on_ambient_summary : R.string.pulse_show_on_ambient_disabled_player);
+        mPulseShowOnAmbient.setSummary(state
+                ? R.string.pulse_show_on_ambient_summary
+                : R.string.pulse_show_on_ambient_disabled_player);
     }
 
-    private void updatePreferenceVisibility(String rendererValue, String colorValue, 
+    private void updatePreferenceVisibility(String rendererValue, String colorValue,
                                             String captureModeValue, boolean showOnMediaPlayerEnabled) {
         if (captureModeValue != null) {
-            setBassHapticPreference(!captureModeValue.equals("1"));  
+            setBassHapticPreference(!captureModeValue.equals("1"));
         }
 
-        if (rendererValue != null) {
-            boolean supportsColoring = false;
-            boolean supportsRounding = false;
-            boolean heightFixed = false;
-            boolean samplesFixed = false;
-            switch (rendererValue) {
-                case "minimal", "solid" -> {
-                    supportsRounding = true;
-                    supportsColoring = true;
-                }
-                case "fading", "matrix", "neon", 
-                "sparkle", "waveform", "dotwave" -> {
-                    supportsColoring = true;
-                }
-                case "particle" -> {
-                    heightFixed = true;
-                    samplesFixed = true;
-                    supportsColoring = true;
-                }
+        String effectiveRenderer = rendererValue;
+        if (effectiveRenderer == null && mPulseRenderer != null) {
+            effectiveRenderer = mPulseRenderer.getValue();
+        }
+        if (effectiveRenderer == null) {
+            effectiveRenderer = "solid";
+        }
+
+        boolean supportsColoring = false;
+        boolean supportsRounding = false;
+        boolean heightFixed = false;
+        boolean samplesFixed = false;
+        switch (effectiveRenderer) {
+            case "minimal", "solid" -> {
+                supportsRounding = true;
+                supportsColoring = true;
             }
+            case "fading", "matrix", "neon",
+            "sparkle", "waveform", "dotwave" -> {
+                supportsColoring = true;
+            }
+            case "particle" -> {
+                heightFixed = true;
+                samplesFixed = true;
+                supportsColoring = true;
+            }
+        }
+        if (mPulseHeight != null) {
             mPulseHeight.setVisible(!showOnMediaPlayerEnabled && !heightFixed);
+        }
+        if (mPulseBarCount != null) {
             mPulseBarCount.setVisible(!samplesFixed);
+        }
+        if (mPulseRoundOutput != null) {
             mPulseRoundOutput.setVisible(supportsRounding);
+        }
+        if (mPulseColor != null) {
             mPulseColor.setVisible(supportsColoring);
+        }
+        if (mPulseCustomColor != null) {
             mPulseCustomColor.setVisible(supportsColoring && "custom".equals(colorValue));
         }
     }
@@ -223,11 +243,12 @@ public class PulseSettings extends SettingsPreferenceFragment implements
         return Settings.Secure.getIntForUser(
                 getContentResolver(),
                 KEY_PULSE_SHOW_ON_MEDIA_PLAYER,
-                UserHandle.USER_CURRENT, 0) == 1;
+                0,
+                UserHandle.USER_CURRENT) == 1;
     }
 
-
     private void setBassHapticPreference(boolean enabled) {
+        if (mPulseBassHaptics == null) return;
         mPulseBassHaptics.setEnabled(enabled);
         if (enabled) {
             mPulseBassHaptics.setSummaryProvider(ListPreference.SimpleSummaryProvider.getInstance());

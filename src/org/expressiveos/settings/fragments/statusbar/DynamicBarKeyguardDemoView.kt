@@ -13,6 +13,7 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.util.AttributeSet
+import android.util.TypedValue
 import android.view.View
 
 class DynamicBarKeyguardDemoView @JvmOverloads constructor(
@@ -23,10 +24,14 @@ class DynamicBarKeyguardDemoView @JvmOverloads constructor(
 
     private var glowAlpha = 0.5f
 
+    init {
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
+    }
+
     private val chipPaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply {
         color = Color.WHITE
-        textSize = dpToPx(12f)
+        textSize = spToPx(12f).coerceAtMost(dpToPx(18f))
         typeface = android.graphics.Typeface.create("sans-serif-medium", android.graphics.Typeface.NORMAL)
     }
     private val dotPaint = Paint(Paint.ANTI_ALIAS_FLAG).apply { color = Color.WHITE }
@@ -48,7 +53,7 @@ class DynamicBarKeyguardDemoView @JvmOverloads constructor(
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        glowAnimator.start()
+        updateAnimationState()
     }
 
     override fun onDetachedFromWindow() {
@@ -56,10 +61,28 @@ class DynamicBarKeyguardDemoView @JvmOverloads constructor(
         glowAnimator.cancel()
     }
 
+    override fun onWindowVisibilityChanged(visibility: Int) {
+        super.onWindowVisibilityChanged(visibility)
+        updateAnimationState()
+    }
+
     override fun onVisibilityChanged(changedView: View, visibility: Int) {
         super.onVisibilityChanged(changedView, visibility)
-        if (visibility == VISIBLE && !glowAnimator.isStarted) glowAnimator.start()
-        else if (visibility != VISIBLE) glowAnimator.cancel()
+        updateAnimationState()
+    }
+
+    private fun updateAnimationState() {
+        if (isAttachedToWindow && windowVisibility == VISIBLE && isShown) {
+            if (ValueAnimator.areAnimatorsEnabled()) {
+                if (!glowAnimator.isStarted) glowAnimator.start()
+            } else {
+                glowAnimator.cancel()
+                glowAlpha = 1f
+                invalidate()
+            }
+        } else {
+            glowAnimator.cancel()
+        }
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -145,6 +168,9 @@ class DynamicBarKeyguardDemoView @JvmOverloads constructor(
     }
 
     private fun dpToPx(dp: Float): Float = dp * resources.displayMetrics.density
+
+    private fun spToPx(sp: Float): Float =
+        TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp, resources.displayMetrics)
 
     companion object {
         private const val COLOR_RED = 0xFFFF453A.toInt()

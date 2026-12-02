@@ -62,6 +62,7 @@ import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
 import androidx.preference.PreferenceFragmentCompat
 import com.android.settings.R
+import com.android.settingslib.spa.framework.theme.settingsCardBackground
 import com.android.settingslib.widget.LayoutPreference
 import org.expressiveos.settings.fragments.miscellaneous.ExpressiveTheme
 import org.expressiveos.settings.holiday.HolidayStatus
@@ -275,6 +276,8 @@ private fun LockTile(onClick: () -> Unit, modifier: Modifier) {
                     fontFamily = BloomRounded,
                     fontWeight = FontWeight.Bold,
                     fontSize = 13.sp,
+                    maxLines = 2,
+                    overflow = TextOverflow.Ellipsis,
                     modifier = Modifier.padding(horizontal = 12.dp, vertical = 6.dp),
                 )
             }
@@ -323,7 +326,7 @@ private fun ThemesTile(onClick: () -> Unit, modifier: Modifier) {
                         size = 40.dp,
                         step = minOf(28.dp, (maxWidth - 40.dp) / (petals.size - 1))
                             .coerceAtLeast(0.dp),
-                        ring = MaterialTheme.colorScheme.surfaceBright,
+                        ring = MaterialTheme.colorScheme.settingsCardBackground,
                     )
                 }
             },
@@ -389,15 +392,18 @@ private fun ColorsTile(onClick: () -> Unit, modifier: Modifier) {
     BloomCard(onClick = onClick, modifier = modifier) {
         TileBody(
             picture = {
+                // Avoid BoxWithConstraints (SubcomposeLayout) inside Row(IntrinsicSize.Min),
+                // which throws IllegalStateException during intrinsic height measurement.
+                // Two 3-dot groups at 22dp/15dp step + 10dp gap = 114dp total, fitting all widths.
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                     palettes.chunked(2).forEach { pair ->
-                        Row(horizontalArrangement = Arrangement.spacedBy(12.dp)) {
+                        Row(horizontalArrangement = Arrangement.spacedBy(10.dp)) {
                             pair.forEach {
                                 Dots(
                                     colors = it,
-                                    size = 26.dp,
-                                    step = 18.dp,
-                                    ring = scheme.surfaceBright,
+                                    size = 22.dp,
+                                    step = 15.dp,
+                                    ring = scheme.settingsCardBackground,
                                     outline = scheme.outlineVariant,
                                 )
                             }
@@ -474,39 +480,66 @@ private fun WideCard(
     onClick: () -> Unit,
     trailing: @Composable () -> Unit,
 ) {
+    val stackVertically = LocalDensity.current.fontScale > 1.5f
     BloomCard(
         onClick = onClick,
         modifier = Modifier
             .fillMaxWidth()
             .heightIn(min = 96.dp),
     ) {
-        // Centred in the card when the text is shorter than its least height
-        Row(
-            modifier = Modifier
-                .align(Alignment.CenterStart)
-                .padding(start = 20.dp, top = 12.dp, end = 16.dp, bottom = 12.dp),
-            verticalAlignment = Alignment.CenterVertically,
-        ) {
+        if (stackVertically) {
             Column(
-                modifier = Modifier.weight(1f),
-                verticalArrangement = Arrangement.spacedBy(4.dp),
+                modifier = Modifier
+                    .fillMaxWidth()
+                    .padding(horizontal = 20.dp, vertical = 14.dp),
+                verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                Text(
-                    text = title,
-                    color = petal.ink,
-                    fontFamily = BloomRounded,
-                    fontWeight = FontWeight.Bold,
-                    fontSize = 16.sp,
-                    lineHeight = 1.25.em,
-                )
-                Text(
-                    text = summary,
-                    color = MaterialTheme.colorScheme.onSurfaceVariant,
-                    style = MaterialTheme.typography.bodyMedium,
-                )
+                Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                    Text(
+                        text = title,
+                        color = petal.ink,
+                        fontFamily = BloomRounded,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp,
+                        lineHeight = 1.25.em,
+                    )
+                    Text(
+                        text = summary,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+                trailing()
             }
-            Spacer(Modifier.width(16.dp))
-            trailing()
+        } else {
+            // Centred in the card when the text is shorter than its least height
+            Row(
+                modifier = Modifier
+                    .align(Alignment.CenterStart)
+                    .padding(start = 20.dp, top = 12.dp, end = 16.dp, bottom = 12.dp),
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Column(
+                    modifier = Modifier.weight(1f),
+                    verticalArrangement = Arrangement.spacedBy(4.dp),
+                ) {
+                    Text(
+                        text = title,
+                        color = petal.ink,
+                        fontFamily = BloomRounded,
+                        fontWeight = FontWeight.Bold,
+                        fontSize = 16.sp,
+                        lineHeight = 1.25.em,
+                    )
+                    Text(
+                        text = summary,
+                        color = MaterialTheme.colorScheme.onSurfaceVariant,
+                        style = MaterialTheme.typography.bodyMedium,
+                    )
+                }
+                Spacer(Modifier.width(16.dp))
+                trailing()
+            }
         }
     }
 }
@@ -528,8 +561,10 @@ private fun ClockStylesCard(onClick: () -> Unit) {
                 .background(Petal.ground),
             contentAlignment = Alignment.Center,
         ) {
-            val widthPx = with(LocalDensity.current) { maxWidth.roundToPx() }
-            rememberWallpaper(WallpaperManager.FLAG_LOCK, widthPx, resumes)?.image?.let {
+            val density = LocalDensity.current
+            val widthPx = with(density) { maxWidth.roundToPx() }
+            val wallpaper = rememberWallpaper(WallpaperManager.FLAG_LOCK, widthPx, resumes)
+            wallpaper?.image?.let {
                 Image(
                     bitmap = it,
                     contentDescription = null,
@@ -541,9 +576,14 @@ private fun ClockStylesCard(onClick: () -> Unit) {
                 Box(
                     Modifier
                         .fillMaxSize()
-                        .background(Color.Black.copy(alpha = 0.55f))
+                        .background(Color.Black.copy(alpha = 0.64f))
                 )
             }
+            val clockInk = ensureClockInkContrast(
+                candidate = MaterialTheme.colorScheme.primaryFixed,
+                useDarkInk = false,
+                topLuminance = wallpaper?.topLuminance ?: 0.12f,
+            )
             val context = LocalContext.current
             val now by rememberMinute()
             Text(
@@ -551,10 +591,11 @@ private fun ClockStylesCard(onClick: () -> Unit) {
                     if (DateFormat.is24HourFormat(context)) "HH\nmm" else "hh\nmm", now
                 ).toString(),
                 style = LocalTextStyle.current.copy(fontFeatureSettings = "tnum"),
-                color = MaterialTheme.colorScheme.primaryFixed,
+                color = clockInk,
                 fontFamily = BloomRounded,
                 fontWeight = FontWeight.Bold,
-                fontSize = 22.sp,
+                // Decorative thumbnail glyph stays proportional to its 60x72dp frame at 2.0x font scale.
+                fontSize = with(density) { 22.dp.toSp() },
                 lineHeight = 0.92.em,
                 textAlign = TextAlign.Center,
                 // The card's summary names the face; the time here is only its picture
@@ -581,7 +622,7 @@ private fun HolidayThemesCard(onClick: () -> Unit) {
                 colors = holiday.colors.petals.map { Color(it.mid) },
                 size = 28.dp,
                 step = 20.dp,
-                ring = MaterialTheme.colorScheme.surfaceBright,
+                ring = MaterialTheme.colorScheme.settingsCardBackground,
             )
         }
     }

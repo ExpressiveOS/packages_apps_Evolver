@@ -73,20 +73,27 @@ public fun ImageColorPicker(
 
   val width = remember(imageBitmap) { imageBitmap.width }
   val height = remember(imageBitmap) { imageBitmap.height }
-  var offset by remember { mutableStateOf(Offset.Zero) }
-  var scale by remember { mutableStateOf(1f) }
+  var canvasSize by remember { mutableStateOf(IntSize.Zero) }
+  val metrics = remember(imageBitmap, canvasSize, paletteContentScale) {
+    computeMetrics(imageBitmap.size, canvasSize, paletteContentScale)
+  }
+  val scale = metrics.first
+  val offset = metrics.second
 
-  LaunchedEffect(key1 = imageBitmap) {
-    controller.setup { point ->
-      val origPoint = (point - offset) / scale
-      val imPoint = Offset(
-        origPoint.x.coerceIn(0f, width - 1f),
-        origPoint.y.coerceIn(0f, height - 1f),
-      )
-      // TODO: transparent pixel handling
-      val px = imageBitmap.getPixel(imPoint.roundToInt())
-      val newPoint = imPoint * scale + offset
-      px to newPoint
+  LaunchedEffect(key1 = imageBitmap, key2 = canvasSize, key3 = paletteContentScale) {
+    if (canvasSize.width > 0 && canvasSize.height > 0 && width > 0 && height > 0) {
+      val safeScale = if (scale > 0f) scale else 1f
+      controller.setup { point ->
+        val origPoint = (point - offset) / safeScale
+        val imPoint = Offset(
+          origPoint.x.coerceIn(0f, (width - 1).coerceAtLeast(0).toFloat()),
+          origPoint.y.coerceIn(0f, (height - 1).coerceAtLeast(0).toFloat()),
+        )
+        // TODO: transparent pixel handling
+        val px = imageBitmap.getPixel(imPoint.roundToInt())
+        val newPoint = imPoint * safeScale + offset
+        px to newPoint
+      }
     }
   }
 
@@ -98,29 +105,23 @@ public fun ImageColorPicker(
     drawDefaultWheelIndicator = drawDefaultWheelIndicator,
     onColorChanged = onColorChanged,
     sizeChanged = { size ->
-      val metrics = when (paletteContentScale) {
-        PaletteContentScale.FIT -> {
-          getMetricsForFit(imageBitmap.size, size)
-        }
-
-        PaletteContentScale.CROP -> {
-          getMetricsForCrop(imageBitmap.size, size)
-        }
-      }
-      scale = metrics.first
-      offset = metrics.second
+      canvasSize = size
     },
     setup = {
-      controller.setup { point ->
-        val origPoint = (point - offset) / scale
-        val imPoint = Offset(
-          origPoint.x.coerceIn(0f, width - 1f),
-          origPoint.y.coerceIn(0f, height - 1f),
-        )
-        // TODO: transparent pixel handling
-        val px = imageBitmap.getPixel(imPoint.roundToInt())
-        val newPoint = imPoint * scale + offset
-        px to newPoint
+      if (canvasSize.width > 0 && canvasSize.height > 0 && width > 0 && height > 0) {
+        val (curScale, curOffset) = computeMetrics(imageBitmap.size, canvasSize, paletteContentScale)
+        val safeScale = if (curScale > 0f) curScale else 1f
+        controller.setup { point ->
+          val origPoint = (point - curOffset) / safeScale
+          val imPoint = Offset(
+            origPoint.x.coerceIn(0f, (width - 1).coerceAtLeast(0).toFloat()),
+            origPoint.y.coerceIn(0f, (height - 1).coerceAtLeast(0).toFloat()),
+          )
+          // TODO: transparent pixel handling
+          val px = imageBitmap.getPixel(imPoint.roundToInt())
+          val newPoint = imPoint * safeScale + curOffset
+          px to newPoint
+        }
       }
     },
     draw = {
@@ -132,6 +133,20 @@ public fun ImageColorPicker(
       )
     },
   )
+}
+
+private fun computeMetrics(
+  imSize: IntSize,
+  targetSize: IntSize,
+  paletteContentScale: PaletteContentScale,
+): Pair<Float, Offset> {
+  if (imSize.width <= 0 || imSize.height <= 0 || targetSize.width <= 0 || targetSize.height <= 0) {
+    return 1f to Offset.Zero
+  }
+  return when (paletteContentScale) {
+    PaletteContentScale.FIT -> getMetricsForFit(imSize, targetSize)
+    PaletteContentScale.CROP -> getMetricsForCrop(imSize, targetSize)
+  }
 }
 
 private fun getMetricsForFit(imSize: IntSize, targetSize: IntSize) =

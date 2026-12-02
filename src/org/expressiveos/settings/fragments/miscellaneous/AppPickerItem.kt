@@ -27,6 +27,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.android.settingslib.spa.framework.theme.SettingsDimension
 import com.android.settingslib.spa.framework.theme.SettingsSpace
+import com.android.settingslib.spa.framework.theme.settingsCardBackground
 
 @OptIn(ExperimentalMaterial3Api::class, ExperimentalMaterial3ExpressiveApi::class)
 @Composable
@@ -52,7 +53,7 @@ fun AppPickerItem(
                 animationSpec = MaterialTheme.motionScheme.defaultSpatialSpec(),
             ),
         enabled = enabled,
-        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.surfaceBright),
+        colors = ListItemDefaults.colors(containerColor = MaterialTheme.colorScheme.settingsCardBackground),
         verticalAlignment = Alignment.CenterVertically,
         contentPadding = ExpressiveRowPadding,
         leadingContent = {
@@ -86,7 +87,7 @@ fun AppPickerItem(
             Text(
                 text = label,
                 style = MaterialTheme.typography.bodyLargeEmphasized,
-                maxLines = 1,
+                maxLines = 2,
                 overflow = TextOverflow.Ellipsis,
                 modifier = Modifier.weight(1f, fill = false),
             )

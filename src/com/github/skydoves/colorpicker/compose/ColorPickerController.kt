@@ -68,11 +68,15 @@ constructor(
         return
       }
       val cur = _selectedPoint.value
-      _selectedPoint.value = Offset(
-        // TODO: check this for aspect ratio preservation
-        cur.x * value.width / field.width,
-        cur.y * value.height / field.height,
-      )
+      _selectedPoint.value = if (field.width > 0f && field.height > 0f) {
+        Offset(
+          // TODO: check this for aspect ratio preservation
+          cur.x * value.width / field.width,
+          cur.y * value.height / field.height,
+        )
+      } else {
+        value.center
+      }
       field = value
     }
 

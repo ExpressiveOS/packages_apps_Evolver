@@ -26,7 +26,7 @@ public class SystemSettingSwitchPreference extends EosSwitchPreference {
 
     @Override
     protected boolean isPersisted() {
-        return Settings.System.getString(getContext().getContentResolver(), getKey()) != null;
+        return Settings.System.getStringForUser(getContext().getContentResolver(), getKey(), UserHandle.USER_CURRENT) != null;
     }
 
     @Override

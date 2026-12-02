@@ -19,6 +19,7 @@ package org.expressiveos.settings.fragments.themes
 
 import android.graphics.Color
 import android.os.Bundle
+import android.os.UserHandle
 import android.provider.Settings
 import androidx.preference.ListPreference
 import androidx.preference.Preference
@@ -89,6 +90,20 @@ class ColorsSettingsFragment : SettingsPreferenceFragment(),
     private val doubleSliders = mutableMapOf<String, CustomSeekBarPreference>()
     private lateinit var useSecondarySeed: SwitchPreferenceCompat
     private lateinit var secondarySeedColorPref: ColorPickerPreference
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        parentFragmentManager.setFragmentResultListener(
+            WallpaperColorPickerDialogFragment.REQUEST_KEY,
+            this
+        ) { _, bundle ->
+            if (bundle.containsKey(WallpaperColorPickerDialogFragment.RESULT_COLOR_ARGB)) {
+                val argb = bundle.getInt(WallpaperColorPickerDialogFragment.RESULT_COLOR_ARGB)
+                applySeedColor(argb)
+                updateSeedColor()
+            }
+        }
+    }
 
     override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
         addPreferencesFromResource(R.xml.monet_settings)
@@ -212,10 +227,6 @@ class ColorsSettingsFragment : SettingsPreferenceFragment(),
     private fun showWallpaperColorPickerDialog() {
         try {
             val dialog = WallpaperColorPickerDialogFragment.newInstance()
-            dialog.setOnColorSelectedListener { color ->
-                applySeedColor(color.toArgb())
-                updateSeedColor()
-            }
             dialog.show(parentFragmentManager, WallpaperColorPickerDialogFragment.TAG)
         } catch (e: Exception) {
             e.printStackTrace()
@@ -278,9 +289,11 @@ class ColorsSettingsFragment : SettingsPreferenceFragment(),
 
     private fun getCurrentSettings(): JSONObject {
         return try {
-            val currentJson = Settings.Secure.getString(
-                activity?.contentResolver,
-                Settings.Secure.THEME_CUSTOMIZATION_OVERLAY_PACKAGES
+            val resolver = context?.contentResolver ?: return JSONObject("{}")
+            val currentJson = Settings.Secure.getStringForUser(
+                resolver,
+                Settings.Secure.THEME_CUSTOMIZATION_OVERLAY_PACKAGES,
+                UserHandle.USER_CURRENT
             )
             JSONObject(currentJson ?: "{}")
         } catch (e: Exception) {
@@ -290,11 +303,13 @@ class ColorsSettingsFragment : SettingsPreferenceFragment(),
 
     private fun applySettings(json: JSONObject) {
         try {
+            val resolver = context?.contentResolver ?: return
             json.put("_applied_timestamp", System.currentTimeMillis())
-            Settings.Secure.putString(
-                activity?.contentResolver,
+            Settings.Secure.putStringForUser(
+                resolver,
                 Settings.Secure.THEME_CUSTOMIZATION_OVERLAY_PACKAGES,
-                json.toString()
+                json.toString(),
+                UserHandle.USER_CURRENT
             )
         } catch (e: Exception) {
             e.printStackTrace()

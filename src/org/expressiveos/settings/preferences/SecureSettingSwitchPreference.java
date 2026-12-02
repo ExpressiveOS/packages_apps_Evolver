@@ -26,7 +26,7 @@ public class SecureSettingSwitchPreference extends EosSwitchPreference {
 
     @Override
     protected boolean isPersisted() {
-        return Settings.Secure.getString(getContext().getContentResolver(), getKey()) != null;
+        return Settings.Secure.getStringForUser(getContext().getContentResolver(), getKey(), UserHandle.USER_CURRENT) != null;
     }
 
     @Override

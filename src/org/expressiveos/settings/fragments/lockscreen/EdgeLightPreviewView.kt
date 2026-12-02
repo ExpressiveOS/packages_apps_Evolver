@@ -75,7 +75,26 @@ class EdgeLightPreviewView @JvmOverloads constructor(
     private val sparkles: MutableList<Sparkle> = mutableListOf()
     private val roundedPath: Path = Path()
     private val roundedRect: RectF = RectF()
+    private val tempPath: Path = Path()
+    private val tempPathMeasure: PathMeasure = PathMeasure()
+    private val tempPos: FloatArray = FloatArray(2)
+    private val tempTan: FloatArray = FloatArray(2)
+    private val effectPaint: Paint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val shaderMatrix: Matrix = Matrix()
     private val mainHandler: Handler = Handler(Looper.getMainLooper())
+
+    private var cachedRainbowShader: Shader? = null
+    private var cachedRainbowW: Int = -1
+    private var cachedRainbowH: Int = -1
+    private var cachedRainbowFrame: Boolean = false
+
+    private var cachedChaseShader: LinearGradient? = null
+    private var cachedChaseColor: Int = 0
+    private var cachedChaseTrail: Float = -1f
+
+    private var cachedCometShader: LinearGradient? = null
+    private var cachedCometColor: Int = 0
+    private var cachedCometTrail: Float = -1f
 
     private var cornerRadius: Float = 0f
     private var pathLength: Float = 0f
@@ -88,6 +107,14 @@ class EdgeLightPreviewView @JvmOverloads constructor(
 
     private var settingsObserver: ContentObserver? = null
     private var useRainbowGradient: Boolean = false
+    private var isWindowVisible: Boolean = false
+
+    private val startRunnable = Runnable {
+        if (isAttachedToWindow) readSettingsAndStart()
+    }
+    private val rainbowRunnable = Runnable {
+        if (isAttachedToWindow && useRainbowGradient) applyRainbowGradient()
+    }
 
     init {
         importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
@@ -105,16 +132,61 @@ class EdgeLightPreviewView @JvmOverloads constructor(
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
+        isWindowVisible = (windowVisibility == View.VISIBLE)
         registerSettingsObserver()
-        post { readSettingsAndStart() }
+        removeCallbacks(startRunnable)
+        post(startRunnable)
     }
 
     override fun onDetachedFromWindow() {
+        isWindowVisible = false
+        removeCallbacks(startRunnable)
+        removeCallbacks(rainbowRunnable)
+        mainHandler.removeCallbacksAndMessages(null)
         unregisterSettingsObserver()
+        stopAllAnimations()
+        super.onDetachedFromWindow()
+    }
+
+    override fun onWindowVisibilityChanged(visibility: Int) {
+        super.onWindowVisibilityChanged(visibility)
+        isWindowVisible = (visibility == View.VISIBLE)
+        updatePlaybackForVisibility()
+    }
+
+    override fun onVisibilityChanged(changedView: View, visibility: Int) {
+        super.onVisibilityChanged(changedView, visibility)
+        updatePlaybackForVisibility()
+    }
+
+    private fun updatePlaybackForVisibility() {
+        if (!isAttachedToWindow) return
+        if (isWindowVisible && isShown) {
+            startAllAnimationsOrStatic()
+        } else {
+            stopAllAnimations()
+        }
+    }
+
+    private fun stopAllAnimations() {
         stopRainbowAnimation()
         stopEffectAnimation()
         stopPulse()
-        super.onDetachedFromWindow()
+    }
+
+    private fun startAllAnimationsOrStatic() {
+        stopAllAnimations()
+        if (!isAttachedToWindow || !isWindowVisible || !isShown) return
+        visibility = View.VISIBLE
+        if (!ValueAnimator.areAnimatorsEnabled()) {
+            alpha = 1f
+            effectProgress = 0.5f
+            invalidate()
+            return
+        }
+        startPulse()
+        startEffectAnimation()
+        startRainbowAnimation()
     }
 
     override fun onSizeChanged(w: Int, h: Int, oldw: Int, oldh: Int) {
@@ -141,7 +213,9 @@ class EdgeLightPreviewView @JvmOverloads constructor(
         val resolver = context.contentResolver
         val observer = object : ContentObserver(null) {
             override fun onChange(selfChange: Boolean) {
-                mainHandler.post { readSettingsAndStart() }
+                mainHandler.post {
+                    if (isAttachedToWindow) readSettingsAndStart()
+                }
             }
         }
         settingsObserver = observer
@@ -207,13 +281,7 @@ class EdgeLightPreviewView @JvmOverloads constructor(
         animationEffect = effect
         setPaintColor(resolvePaintColor(colorMode, customColor))
 
-        stopRainbowAnimation()
-        stopEffectAnimation()
-        stopPulse()
-        visibility = View.VISIBLE
-        startPulse()
-        startEffectAnimation()
-        startRainbowAnimation()
+        startAllAnimationsOrStatic()
     }
 
     private fun resolvePaintColor(mode: String, customColor: Int): Int = when (mode) {
@@ -361,28 +429,26 @@ class EdgeLightPreviewView @JvmOverloads constructor(
     private fun drawWaveEffectRounded(canvas: Canvas) {
         edgePaint.alpha = 255
         edgePaint.maskFilter = null
-        val pm = PathMeasure(roundedPath, false)
-        pathLength = pm.length
+        tempPathMeasure.setPath(roundedPath, false)
+        pathLength = tempPathMeasure.length
         val ampl = edgePaint.strokeWidth * 0.5f
-        val deflected = Path()
-        val pos = FloatArray(2)
-        val tan = FloatArray(2)
+        tempPath.reset()
         for (i in 0..100) {
             val t = i / 100f
-            pm.getPosTan(pathLength * t, pos, tan)
+            tempPathMeasure.getPosTan(pathLength * t, tempPos, tempTan)
             val sinVal = sin((effectProgress * 2f + t * 4f) * Math.PI).toFloat() * ampl
-            val px = pos[0] - tan[1] * sinVal
-            val py = pos[1] + tan[0] * sinVal
-            if (i == 0) deflected.moveTo(px, py) else deflected.lineTo(px, py)
+            val px = tempPos[0] - tempTan[1] * sinVal
+            val py = tempPos[1] + tempTan[0] * sinVal
+            if (i == 0) tempPath.moveTo(px, py) else tempPath.lineTo(px, py)
         }
-        canvas.drawPath(deflected, edgePaint)
+        canvas.drawPath(tempPath, edgePaint)
     }
 
     private fun drawChaseEffect(canvas: Canvas) {
         val strokeHalf = edgePaint.strokeWidth / 2f
         val (top, bottom) = defaultVerticalEdgeY(strokeHalf)
         val length = bottom - top
-        val trail = 0.15f * length
+        val trail = (0.15f * length).coerceAtLeast(1f)
 
         edgePaint.alpha = 50
         edgePaint.maskFilter = null
@@ -390,23 +456,29 @@ class EdgeLightPreviewView @JvmOverloads constructor(
         canvas.drawLine(width - strokeHalf, top, width - strokeHalf, bottom, edgePaint)
 
         val baseColor = edgePaint.color
-        val transparent = baseColor and 0x00FFFFFF
-        for (i in 0 until 3) {
-            val pos = top + ((effectProgress + i / 3f) % 1f) * length
-            val gradient = LinearGradient(
-                0f, pos - trail, 0f, pos + trail,
+        if (cachedChaseShader == null || cachedChaseColor != baseColor || cachedChaseTrail != trail) {
+            val transparent = baseColor and 0x00FFFFFF
+            cachedChaseShader = LinearGradient(
+                0f, -trail, 0f, trail,
                 intArrayOf(transparent, baseColor, transparent),
                 floatArrayOf(0f, 0.5f, 1f),
                 Shader.TileMode.CLAMP,
             )
-            val pulsePaint = Paint(edgePaint).apply {
-                shader = gradient
-                alpha = 255
-            }
+            cachedChaseColor = baseColor
+            cachedChaseTrail = trail
+        }
+        val chaseShader = cachedChaseShader!!
+        effectPaint.set(edgePaint)
+        effectPaint.shader = chaseShader
+        effectPaint.alpha = 255
+        for (i in 0 until 3) {
+            val pos = top + ((effectProgress + i / 3f) % 1f) * length
+            shaderMatrix.setTranslate(0f, pos)
+            chaseShader.setLocalMatrix(shaderMatrix)
             val y1 = (pos - trail).coerceAtLeast(top)
             val y2 = (pos + trail).coerceAtMost(bottom)
-            canvas.drawLine(strokeHalf, y1, strokeHalf, y2, pulsePaint)
-            canvas.drawLine(width - strokeHalf, y1, width - strokeHalf, y2, pulsePaint)
+            canvas.drawLine(strokeHalf, y1, strokeHalf, y2, effectPaint)
+            canvas.drawLine(width - strokeHalf, y1, width - strokeHalf, y2, effectPaint)
         }
     }
 
@@ -415,20 +487,21 @@ class EdgeLightPreviewView @JvmOverloads constructor(
         edgePaint.maskFilter = null
         canvas.drawPath(roundedPath, edgePaint)
 
-        val pm = PathMeasure(roundedPath, false)
-        pathLength = pm.length
+        tempPathMeasure.setPath(roundedPath, false)
+        pathLength = tempPathMeasure.length
         val trail = 0.15f * pathLength
+        effectPaint.set(edgePaint)
+        effectPaint.alpha = 255
         for (i in 0 until 3) {
             val pos = ((effectProgress + i / 3f) % 1f) * pathLength
-            val seg = Path()
-            pm.getSegment(
+            tempPath.reset()
+            tempPathMeasure.getSegment(
                 (pos - trail).coerceAtLeast(0f),
                 (pos + trail).coerceAtMost(pathLength),
-                seg,
+                tempPath,
                 true,
             )
-            val pulsePaint = Paint(edgePaint).apply { alpha = 255 }
-            canvas.drawPath(seg, pulsePaint)
+            canvas.drawPath(tempPath, effectPaint)
         }
     }
 
@@ -436,7 +509,7 @@ class EdgeLightPreviewView @JvmOverloads constructor(
         val strokeHalf = edgePaint.strokeWidth / 2f
         val (top, bottom) = defaultVerticalEdgeY(strokeHalf)
         val length = bottom - top
-        val trail = 0.25f * length
+        val trail = (0.25f * length).coerceAtLeast(1f)
 
         edgePaint.alpha = 30
         edgePaint.maskFilter = null
@@ -446,20 +519,26 @@ class EdgeLightPreviewView @JvmOverloads constructor(
         val head = top + effectProgress * length
         val tailY = (head - trail).coerceAtLeast(top)
         val baseColor = edgePaint.color
-        val gradient = LinearGradient(
-            0f, tailY, 0f, head,
-            intArrayOf(baseColor and 0x00FFFFFF, baseColor),
-            null,
-            Shader.TileMode.CLAMP,
-        )
-        val cometPaint = Paint(edgePaint).apply {
-            shader = gradient
-            alpha = 255
-            strokeWidth = edgePaint.strokeWidth * 1.5f
+        if (cachedCometShader == null || cachedCometColor != baseColor || cachedCometTrail != trail) {
+            cachedCometShader = LinearGradient(
+                0f, -trail, 0f, 0f,
+                intArrayOf(baseColor and 0x00FFFFFF, baseColor),
+                null,
+                Shader.TileMode.CLAMP,
+            )
+            cachedCometColor = baseColor
+            cachedCometTrail = trail
         }
-        canvas.drawLine(strokeHalf, tailY, strokeHalf, head, cometPaint)
+        val cometShader = cachedCometShader!!
+        shaderMatrix.setTranslate(0f, head)
+        cometShader.setLocalMatrix(shaderMatrix)
+        effectPaint.set(edgePaint)
+        effectPaint.shader = cometShader
+        effectPaint.alpha = 255
+        effectPaint.strokeWidth = edgePaint.strokeWidth * 1.5f
+        canvas.drawLine(strokeHalf, tailY, strokeHalf, head, effectPaint)
         canvas.drawLine(
-            width - strokeHalf, tailY, width - strokeHalf, head, cometPaint
+            width - strokeHalf, tailY, width - strokeHalf, head, effectPaint
         )
     }
 
@@ -468,17 +547,16 @@ class EdgeLightPreviewView @JvmOverloads constructor(
         edgePaint.maskFilter = null
         canvas.drawPath(roundedPath, edgePaint)
 
-        val pm = PathMeasure(roundedPath, false)
-        pathLength = pm.length
+        tempPathMeasure.setPath(roundedPath, false)
+        pathLength = tempPathMeasure.length
         val trail = 0.2f * pathLength
         val head = effectProgress * pathLength
-        val seg = Path()
-        pm.getSegment((head - trail).coerceAtLeast(0f), head, seg, true)
-        val cometPaint = Paint(edgePaint).apply {
-            alpha = 255
-            strokeWidth = edgePaint.strokeWidth * 1.5f
-        }
-        canvas.drawPath(seg, cometPaint)
+        tempPath.reset()
+        tempPathMeasure.getSegment((head - trail).coerceAtLeast(0f), head, tempPath, true)
+        effectPaint.set(edgePaint)
+        effectPaint.alpha = 255
+        effectPaint.strokeWidth = edgePaint.strokeWidth * 1.5f
+        canvas.drawPath(tempPath, effectPaint)
     }
 
     private fun drawSparkleEffect(canvas: Canvas) {
@@ -491,25 +569,33 @@ class EdgeLightPreviewView @JvmOverloads constructor(
         canvas.drawLine(strokeHalf, top, strokeHalf, bottom, edgePaint)
         canvas.drawLine(width - strokeHalf, top, width - strokeHalf, bottom, edgePaint)
 
-        sparkles.removeAll { it.lifetime <= 0f }
-        if (sparkles.size < 15 && Random.nextFloat() < 0.3f) {
-            val onLeft = Random.nextBoolean()
-            val sx = if (onLeft) strokeHalf else width - strokeHalf
-            val sy = top + Random.nextFloat() * length
-            val maxSize = edgePaint.strokeWidth * (Random.nextFloat() * 2f + 2f)
-            sparkles.add(Sparkle(sx, sy, 1f, maxSize))
+        val animated = ValueAnimator.areAnimatorsEnabled()
+        if (animated) {
+            sparkles.removeAll { it.lifetime <= 0f }
+            if (sparkles.size < 15 && Random.nextFloat() < 0.3f) {
+                val onLeft = Random.nextBoolean()
+                val sx = if (onLeft) strokeHalf else width - strokeHalf
+                val sy = top + Random.nextFloat() * length
+                val maxSize = edgePaint.strokeWidth * (Random.nextFloat() * 2f + 2f)
+                sparkles.add(Sparkle(sx, sy, 1f, maxSize))
+            }
+        } else if (sparkles.isEmpty()) {
+            for (i in 0 until 6) {
+                val sx = if (i % 2 == 0) strokeHalf else width - strokeHalf
+                val sy = top + ((i + 0.5f) / 6f) * length
+                sparkles.add(Sparkle(sx, sy, 0.5f, edgePaint.strokeWidth * 2.5f))
+            }
         }
 
-        val sparklePaint = Paint(edgePaint).apply {
-            strokeCap = Paint.Cap.ROUND
-        }
+        effectPaint.set(edgePaint)
+        effectPaint.strokeCap = Paint.Cap.ROUND
         for (s in sparkles) {
-            s.lifetime -= 0.03f
+            if (animated) s.lifetime -= 0.03f
             val alpha = (s.lifetime * 255f).toInt().coerceIn(0, 255)
             val sw = s.maxSize * sin(s.lifetime.toDouble() * Math.PI).toFloat()
-            sparklePaint.alpha = alpha
-            sparklePaint.strokeWidth = sw
-            canvas.drawPoint(s.x, s.y, sparklePaint)
+            effectPaint.alpha = alpha
+            effectPaint.strokeWidth = sw
+            canvas.drawPoint(s.x, s.y, effectPaint)
         }
     }
 
@@ -518,55 +604,77 @@ class EdgeLightPreviewView @JvmOverloads constructor(
         edgePaint.maskFilter = null
         canvas.drawPath(roundedPath, edgePaint)
 
-        val pm = PathMeasure(roundedPath, false)
-        pathLength = pm.length
+        tempPathMeasure.setPath(roundedPath, false)
+        pathLength = tempPathMeasure.length
 
-        sparkles.removeAll { it.lifetime <= 0f }
-        if (sparkles.size < 20 && Random.nextFloat() < 0.3f) {
-            val pos = Random.nextFloat() * pathLength
-            val xy = FloatArray(2)
-            pm.getPosTan(pos, xy, null)
-            val maxSize = edgePaint.strokeWidth * (Random.nextFloat() * 2f + 2f)
-            sparkles.add(Sparkle(xy[0], xy[1], 1f, maxSize))
+        val animated = ValueAnimator.areAnimatorsEnabled()
+        if (animated) {
+            sparkles.removeAll { it.lifetime <= 0f }
+            if (sparkles.size < 20 && Random.nextFloat() < 0.3f) {
+                val pos = Random.nextFloat() * pathLength
+                tempPathMeasure.getPosTan(pos, tempPos, null)
+                val maxSize = edgePaint.strokeWidth * (Random.nextFloat() * 2f + 2f)
+                sparkles.add(Sparkle(tempPos[0], tempPos[1], 1f, maxSize))
+            }
+        } else if (sparkles.isEmpty() && pathLength > 0f) {
+            for (i in 0 until 8) {
+                val pos = ((i + 0.5f) / 8f) * pathLength
+                tempPathMeasure.getPosTan(pos, tempPos, null)
+                sparkles.add(Sparkle(tempPos[0], tempPos[1], 0.5f, edgePaint.strokeWidth * 2.5f))
+            }
         }
 
-        val sparklePaint = Paint(edgePaint).apply {
-            strokeCap = Paint.Cap.ROUND
-        }
+        effectPaint.set(edgePaint)
+        effectPaint.strokeCap = Paint.Cap.ROUND
         for (s in sparkles) {
-            s.lifetime -= 0.03f
+            if (animated) s.lifetime -= 0.03f
             val alpha = (s.lifetime * 255f).toInt().coerceIn(0, 255)
             val sw = s.maxSize * sin(s.lifetime.toDouble() * Math.PI).toFloat()
-            sparklePaint.alpha = alpha
-            sparklePaint.strokeWidth = sw
-            canvas.drawPoint(s.x, s.y, sparklePaint)
+            effectPaint.alpha = alpha
+            effectPaint.strokeWidth = sw
+            canvas.drawPoint(s.x, s.y, effectPaint)
         }
     }
 
     private fun updateRainbowGradient() {
         if (width == 0 || height == 0) {
-            post { applyRainbowGradient() }
+            removeCallbacks(rainbowRunnable)
+            post(rainbowRunnable)
             return
         }
         applyRainbowGradient()
     }
 
     private fun applyRainbowGradient() {
+        if (width <= 0 || height <= 0) return
         val w = width.toFloat()
         val h = height.toFloat()
-        val shader: Shader = if (isFrameStyle(edgeStyle)) {
-            val matrix = Matrix().apply { postRotate(rainbowRotation, w / 2f, h / 2f) }
-            SweepGradient(w / 2f, h / 2f, RAINBOW, null).apply {
-                setLocalMatrix(matrix)
+        val frame = isFrameStyle(edgeStyle)
+        if (cachedRainbowShader == null || cachedRainbowW != width ||
+            cachedRainbowH != height || cachedRainbowFrame != frame
+        ) {
+            cachedRainbowShader = if (frame) {
+                SweepGradient(w / 2f, h / 2f, RAINBOW, null)
+            } else {
+                LinearGradient(
+                    0f, 0f, 0f, h,
+                    RAINBOW, null,
+                    Shader.TileMode.REPEAT,
+                )
             }
+            cachedRainbowW = width
+            cachedRainbowH = height
+            cachedRainbowFrame = frame
+        }
+        val shader = cachedRainbowShader!!
+        shaderMatrix.reset()
+        if (frame) {
+            shaderMatrix.postRotate(rainbowRotation, w / 2f, h / 2f)
         } else {
             val offset = (rainbowRotation / 360f) * h
-            LinearGradient(
-                0f, -offset, 0f, h - offset,
-                RAINBOW, null,
-                Shader.TileMode.REPEAT,
-            )
+            shaderMatrix.postTranslate(0f, -offset)
         }
+        shader.setLocalMatrix(shaderMatrix)
         edgePaint.shader = shader
     }
 

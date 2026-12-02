@@ -28,6 +28,7 @@ import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.ComposeView
 import androidx.compose.ui.platform.ViewCompositionStrategy
 import androidx.fragment.app.DialogFragment
+import androidx.fragment.app.setFragmentResult
 import com.android.settings.R
 import org.expressiveos.settings.fragments.miscellaneous.ExpressiveTheme
 import org.expressiveos.settings.utils.ClockColorPickerDialog
@@ -79,11 +80,15 @@ class ClockColorPickerDialogFragment : DialogFragment() {
                         initialColor = initialHex,
                         defaultColor = defaultHex,
                         title = dialogTitle,
-                        onDismiss = { dismiss() },
+                        onDismiss = { dismissAllowingStateLoss() },
                         onColorSelected = { color ->
                             persistColor(color)
+                            setFragmentResult(
+                                REQUEST_KEY,
+                                Bundle().apply { putString(RESULT_TARGET_KEY, targetKey) }
+                            )
                             onColorApplied?.invoke()
-                            dismiss()
+                            dismissAllowingStateLoss()
                         }
                     )
                 }
@@ -107,6 +112,8 @@ class ClockColorPickerDialogFragment : DialogFragment() {
 
     companion object {
         const val TAG = "ClockColorPickerDialogFragment"
+        const val REQUEST_KEY = "clock_color_picker_result"
+        const val RESULT_TARGET_KEY = "target_key"
 
         const val KEY_CLOCK_COLOR = "lock_screen_custom_clock_custom_color"
 

@@ -56,36 +56,43 @@ public class Miscellaneous extends SettingsPreferenceFragment implements
         super.onCreate(savedInstanceState);
         addPreferencesFromResource(R.xml.studio_settings_miscellaneous);
 
-        Context mContext = getActivity().getApplicationContext();
+        Context hostContext = getContext();
+        if (hostContext == null) return;
+        Context mContext = hostContext.getApplicationContext();
         final ContentResolver resolver = mContext.getContentResolver();
         final PreferenceScreen prefScreen = getPreferenceScreen();
-        final Resources res = mContext.getResources();
 
-        int threeFingersSwipeAction = Settings.System.getIntForUser(getContentResolver(),
+        int threeFingersSwipeAction = Settings.System.getIntForUser(resolver,
                 KEY_THREE_FINGERS_SWIPE_ACTION,
                 ACTION_NOTHING,
                 UserHandle.USER_CURRENT);
         mThreeFingersSwipeAction = initList(KEY_THREE_FINGERS_SWIPE, threeFingersSwipeAction);
 
         if (!Utils.deviceHasFlashlight(mContext)) {
-            prefScreen.removePreference(prefScreen.findPreference(FLASHLIGHT_CALL_PREF));
-            prefScreen.removePreference(prefScreen.findPreference(FLASHLIGHT_DND_PREF));
-            prefScreen.removePreference(prefScreen.findPreference(FLASHLIGHT_RATE_PREF));
+            prefScreen.removePreferenceRecursively(FLASHLIGHT_CALL_PREF);
+            prefScreen.removePreferenceRecursively(FLASHLIGHT_DND_PREF);
+            prefScreen.removePreferenceRecursively(FLASHLIGHT_RATE_PREF);
         } else {
             mFlashOnCall = (ListPreference)
                     prefScreen.findPreference(FLASHLIGHT_CALL_PREF);
-            mFlashOnCall.setOnPreferenceChangeListener(this);
+            if (mFlashOnCall != null) {
+                mFlashOnCall.setOnPreferenceChangeListener(this);
+            }
 
             mFlashOnCallIgnoreDND = (SwitchPreferenceCompat)
                     prefScreen.findPreference(FLASHLIGHT_DND_PREF);
-            int value = Settings.System.getInt(resolver,
-                    Settings.System.FLASHLIGHT_ON_CALL, 0);
+            int value = Settings.System.getIntForUser(resolver,
+                    Settings.System.FLASHLIGHT_ON_CALL, 0, UserHandle.USER_CURRENT);
 
             mFlashOnCallRate = (CustomSeekBarPreference)
                     prefScreen.findPreference(FLASHLIGHT_RATE_PREF);
 
-            mFlashOnCallIgnoreDND.setEnabled(value > 1);
-            mFlashOnCallRate.setEnabled(value > 0);
+            if (mFlashOnCallIgnoreDND != null) {
+                mFlashOnCallIgnoreDND.setEnabled(value > 1);
+            }
+            if (mFlashOnCallRate != null) {
+                mFlashOnCallRate.setEnabled(value > 0);
+            }
         }
     }
 
@@ -121,15 +128,24 @@ public class Miscellaneous extends SettingsPreferenceFragment implements
 
     @Override
     public boolean onPreferenceChange(Preference preference, Object newValue) {
-        final Context context = getContext();
-        final ContentResolver resolver = context.getContentResolver();
+        if (getContext() == null) return false;
         if (preference == mThreeFingersSwipeAction) {
             return handleListChange((ListPreference) preference, newValue,
                     KEY_THREE_FINGERS_SWIPE_ACTION);
         } else if (preference == mFlashOnCall) {
-            int value = Integer.parseInt((String) newValue);
-            mFlashOnCallIgnoreDND.setEnabled(value > 1);
-            mFlashOnCallRate.setEnabled(value > 0);
+            if (!(newValue instanceof String)) return false;
+            final int value;
+            try {
+                value = Integer.parseInt((String) newValue);
+            } catch (NumberFormatException e) {
+                return false;
+            }
+            if (mFlashOnCallIgnoreDND != null) {
+                mFlashOnCallIgnoreDND.setEnabled(value > 1);
+            }
+            if (mFlashOnCallRate != null) {
+                mFlashOnCallRate.setEnabled(value > 0);
+            }
             return true;
         }
         return false;

@@ -13,8 +13,10 @@ import android.graphics.Paint
 import android.graphics.Path
 import android.graphics.RectF
 import android.graphics.Typeface
+import android.text.TextPaint
 import android.text.TextUtils
 import android.util.AttributeSet
+import android.util.TypedValue
 import android.view.View
 import android.view.animation.LinearInterpolator
 import com.android.settings.R
@@ -32,6 +34,9 @@ class DynamicBarExpandedDemoView @JvmOverloads constructor(
         style = Paint.Style.STROKE
     }
     private val textPaint = Paint(Paint.ANTI_ALIAS_FLAG)
+    private val fitTextPaint = TextPaint(Paint.ANTI_ALIAS_FLAG)
+    private val monoBoldTypeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+    private val mediumTypeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
     private val chipPath = Path()
     private val chipRect = RectF()
     private val arcRect = RectF()
@@ -39,6 +44,7 @@ class DynamicBarExpandedDemoView @JvmOverloads constructor(
     // Cached theme colors resolved once in init
     private val surfaceColor: Int
     private val outlineColor: Int
+    private val secondaryTextColor: Int
     private val primaryColor: Int
     private val onPrimaryColor: Int
 
@@ -49,8 +55,10 @@ class DynamicBarExpandedDemoView @JvmOverloads constructor(
     private val cancelLabel = context.getString(android.R.string.cancel)
 
     init {
+        importantForAccessibility = IMPORTANT_FOR_ACCESSIBILITY_NO
         surfaceColor = resolveThemeColor(android.R.attr.colorBackgroundFloating, Color.WHITE)
         outlineColor = resolveThemeColor(android.R.attr.textColorSecondary, Color.LTGRAY)
+        secondaryTextColor = resolveThemeColor(android.R.attr.textColorSecondary, 0xFF5F6368.toInt())
         primaryColor = resolveThemeColor(android.R.attr.colorAccent, Color.BLUE)
         onPrimaryColor = resolveThemeColor(android.R.attr.textColorPrimaryInverse, Color.WHITE)
     }
@@ -68,7 +76,7 @@ class DynamicBarExpandedDemoView @JvmOverloads constructor(
 
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
-        timerAnimator.start()
+        updateAnimationState()
     }
 
     override fun onDetachedFromWindow() {
@@ -76,10 +84,28 @@ class DynamicBarExpandedDemoView @JvmOverloads constructor(
         timerAnimator.cancel()
     }
 
+    override fun onWindowVisibilityChanged(visibility: Int) {
+        super.onWindowVisibilityChanged(visibility)
+        updateAnimationState()
+    }
+
     override fun onVisibilityChanged(changedView: View, visibility: Int) {
         super.onVisibilityChanged(changedView, visibility)
-        if (visibility == VISIBLE && !timerAnimator.isStarted) timerAnimator.start()
-        else if (visibility != VISIBLE) timerAnimator.cancel()
+        updateAnimationState()
+    }
+
+    private fun updateAnimationState() {
+        if (isAttachedToWindow && windowVisibility == VISIBLE && isShown) {
+            if (ValueAnimator.areAnimatorsEnabled()) {
+                if (!timerAnimator.isStarted) timerAnimator.start()
+            } else {
+                timerAnimator.cancel()
+                timerProgress = 0.65f
+                invalidate()
+            }
+        } else {
+            timerAnimator.cancel()
+        }
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -143,8 +169,8 @@ class DynamicBarExpandedDemoView @JvmOverloads constructor(
 
         // "Timer" label
         val textX = padX + ringR * 2 + dpToPx(12f)
-        textPaint.color = Color.parseColor("#8E8E93")
-        textPaint.textSize = dpToPx(10f)
+        textPaint.color = secondaryTextColor
+        textPaint.textSize = spToPx(10f).coerceAtMost(dpToPx(14f))
         textPaint.typeface = Typeface.DEFAULT
         canvas.drawText(timerLabel, textX, headerCy - dpToPx(10f), textPaint)
 
@@ -152,8 +178,8 @@ class DynamicBarExpandedDemoView @JvmOverloads constructor(
         val mins = (timerProgress * 25).toInt()
         val secs = ((timerProgress * 25 * 60) % 60).toInt()
         textPaint.color = COLOR_BLUE
-        textPaint.textSize = dpToPx(18f)
-        textPaint.typeface = Typeface.create(Typeface.MONOSPACE, Typeface.BOLD)
+        textPaint.textSize = spToPx(18f).coerceAtMost(dpToPx(24f))
+        textPaint.typeface = monoBoldTypeface
         canvas.drawText(String.format("%d:%02d", mins, secs), textX, headerCy + dpToPx(10f), textPaint)
 
         // "Running" status chip
@@ -170,8 +196,8 @@ class DynamicBarExpandedDemoView @JvmOverloads constructor(
         cardPaint.alpha = 255
 
         textPaint.color = COLOR_BLUE
-        textPaint.textSize = dpToPx(9f)
-        textPaint.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        textPaint.textSize = spToPx(9f).coerceAtMost(dpToPx(13f))
+        textPaint.typeface = mediumTypeface
         val running = fitText(runningLabel, chipW2 - dpToPx(8f))
         val runningW = textPaint.measureText(running)
         val textY = chipTop2 + chipH2 / 2f - (textPaint.descent() + textPaint.ascent()) / 2f
@@ -192,8 +218,8 @@ class DynamicBarExpandedDemoView @JvmOverloads constructor(
         canvas.drawPath(chipPath, cardPaint)
 
         textPaint.color = onPrimaryColor
-        textPaint.textSize = dpToPx(10f)
-        textPaint.typeface = Typeface.create("sans-serif-medium", Typeface.NORMAL)
+        textPaint.textSize = spToPx(10f).coerceAtMost(dpToPx(14f))
+        textPaint.typeface = mediumTypeface
         val addMinute = fitText(addMinuteLabel, btnW - dpToPx(8f))
         val btn1W = textPaint.measureText(addMinute)
         val btn1Y = btnY + btnH / 2f - (textPaint.descent() + textPaint.ascent()) / 2f
@@ -212,9 +238,11 @@ class DynamicBarExpandedDemoView @JvmOverloads constructor(
     }
 
     /** Ellipsizes [text] to [maxWidth] using the current [textPaint] settings. */
-    private fun fitText(text: String, maxWidth: Float): String =
-        TextUtils.ellipsize(text, android.text.TextPaint(textPaint), maxWidth,
+    private fun fitText(text: String, maxWidth: Float): String {
+        fitTextPaint.set(textPaint)
+        return TextUtils.ellipsize(text, fitTextPaint, maxWidth,
             TextUtils.TruncateAt.END).toString()
+    }
 
     private fun resolveThemeColor(attr: Int, fallback: Int): Int {
         val typedArray = context.obtainStyledAttributes(intArrayOf(attr))
@@ -224,6 +252,9 @@ class DynamicBarExpandedDemoView @JvmOverloads constructor(
     }
 
     private fun dpToPx(dp: Float): Float = dp * resources.displayMetrics.density
+
+    private fun spToPx(sp: Float): Float =
+        TypedValue.applyDimension(TypedValue.COMPLEX_UNIT_SP, sp, resources.displayMetrics)
 
     companion object {
         private const val COLOR_BLUE = 0xFF0A84FF.toInt()
