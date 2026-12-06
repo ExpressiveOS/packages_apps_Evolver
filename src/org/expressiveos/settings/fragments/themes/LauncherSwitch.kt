@@ -47,6 +47,11 @@ object LauncherSwitch {
     private val PIXEL_HOME = ComponentName(
         PIXEL_LAUNCHER, "com.google.android.apps.nexuslauncher.NexusLauncherActivity"
     )
+    private val PIXEL_NOTIFICATION_LISTENER = ComponentName(
+        PIXEL_LAUNCHER, "com.android.launcher3.notification.NotificationListener"
+    )
+    private const val ACTION_NOTIFICATION_LISTENER =
+        "android.service.notification.NotificationListenerService"
     // Written to disk at once, as the restart follows right after.
     private const val COMPONENT_FLAGS = PackageManager.DONT_KILL_APP or PackageManager.SYNCHRONOUS
 
@@ -127,17 +132,20 @@ object LauncherSwitch {
     private fun setPixelHome(pm: PackageManager, state: Int) {
         runCatching {
             pm.setComponentEnabledSetting(PIXEL_HOME, state, COMPONENT_FLAGS)
-        }.onFailure { Log.e(TAG, "Couldn't set Pixel Launcher's Home activity to $state", it) }
+            pm.setComponentEnabledSetting(PIXEL_NOTIFICATION_LISTENER, state, COMPONENT_FLAGS)
+        }.onFailure { Log.e(TAG, "Couldn't set Pixel Launcher components to $state", it) }
     }
 
     /**
-     * Turns Expressive Launcher's Home activities off, or back to their manifest default (on).
-     * They're looked up rather than named, so the switch acts on whatever class the installed
-     * version declares.
+     * Turns Expressive Launcher's Home activities and NotificationListener off, or back to their
+     * manifest default (on). They're looked up rather than named, so the switch acts on whatever
+     * classes the installed version declares.
      */
     private fun setExpressiveHome(pm: PackageManager, on: Boolean) {
         val home = Intent(Intent.ACTION_MAIN)
             .addCategory(Intent.CATEGORY_HOME)
+            .setPackage(EXPRESSIVE_LAUNCHER)
+        val listener = Intent(ACTION_NOTIFICATION_LISTENER)
             .setPackage(EXPRESSIVE_LAUNCHER)
         var flags = PackageManager.MATCH_DIRECT_BOOT_AWARE or
             PackageManager.MATCH_DIRECT_BOOT_UNAWARE
@@ -147,8 +155,9 @@ object LauncherSwitch {
         } else {
             PackageManager.COMPONENT_ENABLED_STATE_DISABLED
         }
+        val resolveFlags = PackageManager.ResolveInfoFlags.of(flags.toLong())
         runCatching {
-            pm.queryIntentActivities(home, PackageManager.ResolveInfoFlags.of(flags.toLong()))
+            pm.queryIntentActivities(home, resolveFlags)
                 .forEach {
                     pm.setComponentEnabledSetting(
                         ComponentName(it.activityInfo.packageName, it.activityInfo.name),
@@ -156,7 +165,15 @@ object LauncherSwitch {
                         COMPONENT_FLAGS,
                     )
                 }
-        }.onFailure { Log.e(TAG, "Couldn't set Expressive Launcher's Home activity to $state", it) }
+            pm.queryIntentServices(listener, resolveFlags)
+                .forEach {
+                    pm.setComponentEnabledSetting(
+                        ComponentName(it.serviceInfo.packageName, it.serviceInfo.name),
+                        state,
+                        COMPONENT_FLAGS,
+                    )
+                }
+        }.onFailure { Log.e(TAG, "Couldn't set Expressive Launcher components to $state", it) }
     }
 
     private fun failed(context: Context) {
