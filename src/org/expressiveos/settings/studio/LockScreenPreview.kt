@@ -258,7 +258,7 @@ fun LockScreenPreview(
 ) {
     val resumes = rememberResumeCount()
     val style = rememberClockStyle(resumes)
-    BoxWithConstraints(modifier.clip(shape).background(Petal.ground)) {
+    BoxWithConstraints(modifier.clip(shape).background(Petal.groundColor())) {
         val widthPx = with(LocalDensity.current) { maxWidth.roundToPx() }
         val wallpaper = rememberWallpaper(WallpaperManager.FLAG_LOCK, widthPx, resumes)
         wallpaper?.image?.let {

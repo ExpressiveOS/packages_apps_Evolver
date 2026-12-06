@@ -15,6 +15,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Shape
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.isSystemInDarkTheme
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -181,16 +182,99 @@ private fun ExpressiveExpandIcon(expanded: Boolean) {
  * the screen. The colour scheme, shapes and typography are passed explicitly: outside a nested
  * expressive theme, [MaterialExpressiveTheme] would otherwise fall back to its own defaults.
  */
+val LocalPureBlackEnabled = compositionLocalOf { false }
+
+private fun readPureBlackSetting(context: android.content.Context): Boolean {
+    return try {
+        val cr = context.contentResolver
+        val eos = Settings.Secure.getInt(cr, "eos_black_theme", -1)
+        if (eos != -1) {
+            eos == 1
+        } else {
+            Settings.Secure.getInt(cr, "berry_black_theme", 0) == 1
+        }
+    } catch (_: SecurityException) {
+        false
+    }
+}
+
+@Composable
+fun rememberPureBlackEnabled(): Boolean {
+    val context = LocalContext.current
+    var enabled by remember(context) { mutableStateOf(readPureBlackSetting(context)) }
+    DisposableEffect(context) {
+        val cr = context.contentResolver
+        val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
+            override fun onChange(selfChange: Boolean) {
+                enabled = readPureBlackSetting(context)
+            }
+        }
+        val registered = try {
+            cr.registerContentObserver(
+                Settings.Secure.getUriFor("eos_black_theme"),
+                false,
+                observer,
+            )
+            cr.registerContentObserver(
+                Settings.Secure.getUriFor("berry_black_theme"),
+                false,
+                observer,
+            )
+            true
+        } catch (_: SecurityException) {
+            false
+        }
+        enabled = readPureBlackSetting(context)
+        onDispose {
+            if (registered) {
+                try {
+                    cr.unregisterContentObserver(observer)
+                } catch (_: IllegalArgumentException) {
+                }
+            }
+        }
+    }
+    return enabled
+}
+
 @Composable
 fun ExpressiveTheme(content: @Composable () -> Unit) {
+    val pureBlack = rememberPureBlackEnabled()
+    val darkTheme = isSystemInDarkTheme()
+    val configuration = LocalConfiguration.current
+    val isPureBlackDark = darkTheme && pureBlack
     SettingsTheme {
-        MaterialExpressiveTheme(
-            colorScheme = MaterialTheme.colorScheme,
-            shapes = MaterialTheme.shapes,
-            typography = rememberStudioTypography(MaterialTheme.typography),
-            motionScheme = MotionScheme.expressive(),
-            content = content,
-        )
+        val baseScheme = MaterialTheme.colorScheme
+        val resolvedScheme = remember(baseScheme, isPureBlackDark, configuration) {
+            if (isPureBlackDark) {
+                baseScheme.copy(
+                    background = Color(0xFF000000),
+                    surface = Color(0xFF000000),
+                    surfaceDim = Color(0xFF000000),
+                    surfaceContainerLowest = Color(0xFF000000),
+                    surfaceContainerLow = Color(0xFF101012),
+                    surfaceContainer = Color(0xFF141416),
+                    surfaceContainerHigh = Color(0xFF18181B),
+                    surfaceContainerHighest = Color(0xFF1C1C1F),
+                    surfaceBright = Color(0xFF222226),
+                    surfaceVariant = Color(0xFF18181B),
+                    surfaceTint = Color.Transparent,
+                    outline = Color(0xFF8E9099),
+                    outlineVariant = Color(0xFF34343A),
+                )
+            } else {
+                baseScheme
+            }
+        }
+        CompositionLocalProvider(LocalPureBlackEnabled provides isPureBlackDark) {
+            MaterialExpressiveTheme(
+                colorScheme = resolvedScheme,
+                shapes = MaterialTheme.shapes,
+                typography = rememberStudioTypography(MaterialTheme.typography),
+                motionScheme = MotionScheme.expressive(),
+                content = content,
+            )
+        }
     }
 }
 

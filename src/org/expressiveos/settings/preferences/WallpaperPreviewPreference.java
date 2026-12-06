@@ -31,13 +31,14 @@ import android.widget.TextView;
 import androidx.preference.Preference;
 import androidx.preference.PreferenceViewHolder;
 import com.android.settings.R;
+import com.android.settingslib.widget.GroupSectionDividerMixin;
 import com.google.android.material.button.MaterialButton;
 import com.google.android.material.card.MaterialCardView;
 
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 
-public class WallpaperPreviewPreference extends Preference {
+public class WallpaperPreviewPreference extends Preference implements GroupSectionDividerMixin {
 
     private ImageView mLockPreview;
     private ImageView mHomePreview;

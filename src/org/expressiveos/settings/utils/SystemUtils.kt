@@ -24,7 +24,7 @@ import android.os.Handler
 import android.os.Looper
 import android.widget.Toast
 
-import androidx.appcompat.app.AlertDialog
+import com.google.android.material.dialog.MaterialAlertDialogBuilder
 
 import com.android.settings.R
 import com.android.internal.util.expressiveos.Utils
@@ -46,7 +46,7 @@ object SystemUtils {
         if (shown != null) return
 
         // No activity behind the context, so there is no window to host the Compose dialog.
-        AlertDialog.Builder(context)
+        MaterialAlertDialogBuilder(context)
             .setTitle(R.string.systemui_restart_title)
             .setMessage(R.string.systemui_restart_message)
             .setPositiveButton(R.string.action_yes) { _, _ ->

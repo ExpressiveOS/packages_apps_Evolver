@@ -1,18 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
 <!--
      Copyright (C) 2024 crDroid Android Project
-
-     Licensed under the Apache License, Version 2.0 (the "License");
-     you may not use this file except in compliance with the License.
-     You may obtain a copy of the License at
-
-          http://www.apache.org/licenses/LICENSE-2.0
-
-     Unless required by applicable law or agreed to in writing, software
-     distributed under the License is distributed on an "AS IS" BASIS,
-     WITHOUT WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied.
-     See the License for the specific language governing permissions and
-     limitations under the License.
+     SPDX-License-Identifier: Apache-2.0
 -->
 <PreferenceScreen
     xmlns:android="http://schemas.android.com/apk/res/android"
@@ -25,56 +14,67 @@
         android:summary="@string/quick_settings_header_image_summary"
         android:defaultValue="false" />
 
-    <org.expressiveos.settings.preferences.PickerListPreference
-        android:key="qs_header_provider"
-        android:title="@string/quick_settings_header_provider_title"
-        android:persistent="false"
-        android:entries="@array/qs_header_provider_entries"
-        android:entryValues="@array/qs_header_provider_values"
-        android:dependency="status_bar_custom_header" />
+    <PreferenceCategory
+        android:key="qs_header_source_category"
+        android:title="@string/lock_glymps_source_category">
 
-    <org.expressiveos.settings.preferences.PickerListPreference
-        android:key="daylight_header_pack"
-        android:title="@string/quick_settings_header_daylight_pack_title"
-        android:persistent="false"
-        android:dependency="status_bar_custom_header" />
+        <org.expressiveos.settings.preferences.PickerListPreference
+            android:key="qs_header_provider"
+            android:title="@string/quick_settings_header_provider_title"
+            android:persistent="false"
+            android:entries="@array/qs_header_provider_entries"
+            android:entryValues="@array/qs_header_provider_values"
+            android:dependency="status_bar_custom_header" />
 
-    <Preference
-        android:key="custom_header_browse"
-        android:title="@string/quick_settings_header_browse_title"
-        android:summary="@string/quick_settings_header_browse_summary"
-        android:persistent="false"
-        android:dependency="status_bar_custom_header" >
-        <intent android:action="android.intent.action.MAIN"
-                android:targetPackage="org.omnirom.omnistyle"
-                android:targetClass="org.omnirom.omnistyle.PickHeaderActivity" />
+        <org.expressiveos.settings.preferences.PickerListPreference
+            android:key="daylight_header_pack"
+            android:title="@string/quick_settings_header_daylight_pack_title"
+            android:persistent="false"
+            android:dependency="status_bar_custom_header" />
+
+        <Preference
+            android:key="custom_header_browse"
+            android:title="@string/quick_settings_header_browse_title"
+            android:summary="@string/quick_settings_header_browse_summary"
+            android:persistent="false"
+            android:dependency="status_bar_custom_header">
+            <intent android:action="android.intent.action.MAIN"
+                    android:targetPackage="org.omnirom.omnistyle"
+                    android:targetClass="org.omnirom.omnistyle.PickHeaderActivity" />
         </Preference>
 
-    <Preference
-        android:key="file_header_select"
-        android:title="@string/quick_settings_header_file_select_title"
-        android:summary="@string/quick_settings_header_file_select_summary"
-        android:persistent="false"
-        android:dependency="status_bar_custom_header" >
-    </Preference>
+        <Preference
+            android:key="file_header_select"
+            android:title="@string/quick_settings_header_file_select_title"
+            android:summary="@string/quick_settings_header_file_select_summary"
+            android:persistent="false"
+            android:dependency="status_bar_custom_header" />
 
-    <org.expressiveos.settings.preferences.SystemSettingSeekBarPreference
-        android:key="status_bar_custom_header_height"
-        android:title="@string/quick_settings_header_offset_title"
-        android:summary="@string/quick_settings_header_offset_summary"
-        android:max="200"
-        settings:min="100"
-        settings:units="dp"
-        android:defaultValue="142"
-        android:dependency="status_bar_custom_header" />
+    </PreferenceCategory>
 
-    <org.expressiveos.settings.preferences.SystemSettingSeekBarPreference
-        android:key="status_bar_custom_header_shadow"
-        android:title="@string/quick_settings_header_shadow_title"
-        android:summary="@string/quick_settings_header_shadow_summary"
-        android:max="200"
-        settings:min="0"
-        android:defaultValue="0"
-        android:dependency="status_bar_custom_header" />
+    <PreferenceCategory
+        android:key="qs_header_layout_category"
+        android:title="@string/quick_settings_layout_category_title">
+
+        <org.expressiveos.settings.preferences.SystemSettingSeekBarPreference
+            android:key="status_bar_custom_header_height"
+            android:title="@string/quick_settings_header_offset_title"
+            android:summary="@string/quick_settings_header_offset_summary"
+            android:max="200"
+            settings:min="100"
+            settings:units="dp"
+            android:defaultValue="142"
+            android:dependency="status_bar_custom_header" />
+
+        <org.expressiveos.settings.preferences.SystemSettingSeekBarPreference
+            android:key="status_bar_custom_header_shadow"
+            android:title="@string/quick_settings_header_shadow_title"
+            android:summary="@string/quick_settings_header_shadow_summary"
+            android:max="200"
+            settings:min="0"
+            android:defaultValue="0"
+            android:dependency="status_bar_custom_header" />
+
+    </PreferenceCategory>
 
 </PreferenceScreen>
