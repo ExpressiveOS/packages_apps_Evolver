@@ -151,7 +151,9 @@ public class PowerMenuActions extends SettingsPreferenceFragment {
 
     private void removePowerMenuPreference(Preference pref) {
         if (pref == null) return;
-        if (mPowerMenuItemsCategory != null) {
+        if (pref.getParent() != null) {
+            pref.getParent().removePreference(pref);
+        } else if (mPowerMenuItemsCategory != null) {
             mPowerMenuItemsCategory.removePreference(pref);
         } else {
             getPreferenceScreen().removePreference(pref);

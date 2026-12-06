@@ -1553,4 +1553,7 @@
     <string name="color_picker_swatch_desc">Color %1$s</string>
     <string name="font_preview_sample_headline">Aa Bb Cc</string>
     <string name="font_preview_sample_digits">12:34 · 0123456789</string>
+    <string name="power_menu_security_category">Security and users</string>
+    <string name="qs_columns_category_title">Columns</string>
+    <string name="qs_rows_category_title">Rows</string>
 </resources>

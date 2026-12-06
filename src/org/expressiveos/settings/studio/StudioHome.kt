@@ -261,7 +261,7 @@ private fun LockTile(onClick: () -> Unit, modifier: Modifier) {
     } else {
         MaterialTheme.colorScheme.onSurface
     }
-    BloomCard(onClick = onClick, modifier = modifier, color = Petal.ground) {
+    BloomCard(onClick = onClick, modifier = modifier, color = Petal.groundColor()) {
         LockScreenPreview(modifier = Modifier.fillMaxSize(), showLockIcon = false) {
             Surface(
                 modifier = Modifier
@@ -354,7 +354,7 @@ private fun WallpaperTile(title: String, onClick: () -> Unit, modifier: Modifier
                         .border(2.dp, frameSweep, BloomShapes.thumb)
                         .padding(3.dp)
                         .clip(RoundedCornerShape(9.dp))
-                        .background(Petal.ground)
+                        .background(Petal.groundColor())
                 ) {
                     val widthPx = with(LocalDensity.current) { maxWidth.roundToPx() }
                     val resumes = rememberResumeCount()
@@ -558,7 +558,7 @@ private fun ClockStylesCard(onClick: () -> Unit) {
             modifier = Modifier
                 .size(width = 60.dp, height = 72.dp)
                 .clip(RoundedCornerShape(18.dp))
-                .background(Petal.ground),
+                .background(Petal.groundColor()),
             contentAlignment = Alignment.Center,
         ) {
             val density = LocalDensity.current

@@ -88,7 +88,6 @@ public class ExpressiveStudioSettings extends DashboardFragment {
                 com.android.settingslib.collapsingtoolbar.R.id.collapsing_toolbar);
         if (mCollapsingToolbar != null) {
             mSavedContentScrim = mCollapsingToolbar.getContentScrim();
-            mCollapsingToolbar.setContentScrimColor(mElevatedScrimColor);
         }
         mAppBarLayout = activity.findViewById(R.id.app_bar);
         if (mAppBarLayout != null) {
@@ -113,18 +112,14 @@ public class ExpressiveStudioSettings extends DashboardFragment {
     }
 
     private void updateAppBarElevation() {
-        if (mAppBarLayout == null) {
-            return;
-        }
         final RecyclerView listView = getListView();
-        final boolean isScrolled = mAppBarVerticalOffset != 0
-                || (listView != null && listView.canScrollVertically(-1));
-        if (isScrolled) {
-            mAppBarLayout.setBackgroundColor(mElevatedScrimColor);
-        } else if (mSavedAppBarBackground != null) {
-            mAppBarLayout.setBackground(mSavedAppBarBackground);
-        } else {
-            mAppBarLayout.setBackgroundColor(Color.TRANSPARENT);
+        final boolean isScrolled = listView != null && listView.canScrollVertically(-1);
+        final int targetColor = isScrolled ? mElevatedScrimColor : Color.TRANSPARENT;
+        if (mAppBarLayout != null) {
+            mAppBarLayout.setBackgroundColor(targetColor);
+        }
+        if (mCollapsingToolbar != null) {
+            mCollapsingToolbar.setContentScrimColor(targetColor);
         }
     }
 

@@ -46,6 +46,7 @@ import androidx.compose.ui.unit.dp
 import androidx.core.graphics.ColorUtils
 import com.android.settings.R
 import com.android.settingslib.spa.framework.theme.settingsCardBackground
+import org.expressiveos.settings.fragments.miscellaneous.LocalPureBlackEnabled
 import org.expressiveos.settings.fragments.miscellaneous.insetFocusRing
 import org.expressiveos.settings.fragments.miscellaneous.rememberAnimatorsEnabled
 import org.expressiveos.settings.holiday.Holiday
@@ -178,8 +179,12 @@ enum class Petal(
         /** The mark's petals clockwise from the top right, as the logo draws them. */
         val mark = listOf(Blue, Green, Coral, Violet)
 
-        /** The deep navy the mark sits on. */
+        /** The deep navy the mark sits on (neutral dark surfaceContainer when Pure Black is active). */
         val ground = Color(0xFF141329)
+
+        @Composable
+        fun groundColor(): Color =
+            if (LocalPureBlackEnabled.current) MaterialTheme.colorScheme.surfaceContainer else ground
 
         /** The mark's mids in a sweep, for rings and highlights. */
         val sweep: Brush
