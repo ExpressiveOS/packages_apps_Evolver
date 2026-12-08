@@ -240,6 +240,11 @@ class ExternalFontInstaller(private val context: Context) {
         }.getOrElse { JSONObject() }
 
         runCatching {
+            ThemeUtils.getInstance(context).setOverlayEnabled(
+                OVERLAY_CATEGORY_FONT,
+                DEFAULT_FONT_OVERLAY,
+                DEFAULT_FONT_PACKAGE
+            )
             if (json.has(OVERLAY_CATEGORY_FONT)) json.remove(OVERLAY_CATEGORY_FONT)
             json.put(OVERLAY_CATEGORY_FONT, DEFAULT_FONT_OVERLAY)
 

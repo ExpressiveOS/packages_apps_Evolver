@@ -17,13 +17,11 @@
 
 package org.expressiveos.settings.fragments.themes;
 
-import android.content.ComponentName;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.content.res.Resources;
 import android.graphics.drawable.Drawable;
 import android.os.Bundle;
-import android.text.TextUtils;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -54,13 +52,15 @@ import java.util.concurrent.Executors;
 public class NavigationBarIcons extends SettingsPreferenceFragment {
 
     private static final ExecutorService OVERLAY_EXECUTOR = Executors.newSingleThreadExecutor();
+    private static final String SYSTEMUI_PACKAGE = "com.android.systemui";
+    private static final String EXPRESSIVE_LAUNCHER_PACKAGE = "dev.launcher.expressive.l3";
+    private static final String PIXEL_LAUNCHER_PACKAGE = "com.google.android.apps.nexuslauncher";
 
     private RecyclerView mRecyclerView;
     private ThemeUtils mThemeUtils;
     private final String mCategory = "android.theme.customization.navbar";
 
     private List<String> mPkgs;
-    private String mLauncherPackage;
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -68,26 +68,7 @@ public class NavigationBarIcons extends SettingsPreferenceFragment {
         requireActivity().setTitle(R.string.themes_navigation_bar_icons_title);
 
         mThemeUtils = ThemeUtils.getInstance(requireActivity());
-        mLauncherPackage = getNavBarPackage();
-        mPkgs = mThemeUtils.getOverlayPackagesForCategory(mCategory, mLauncherPackage);
-    }
-
-    /**
-     * The 3-button bar on phones is drawn by the Recents app's taskbar (Expressive Launcher,
-     * or Pixel Launcher in Pixel mode), so the style overlays must target that package.
-     */
-    private String getNavBarPackage() {
-        final String recents = getResources().getString(
-                com.android.internal.R.string.config_recentsComponentName);
-        final ComponentName component = TextUtils.isEmpty(recents)
-                ? null : ComponentName.unflattenFromString(recents);
-        if (component != null
-                && Utils.isPackageInstalled(getContext(), component.getPackageName(), false)) {
-            return component.getPackageName();
-        }
-        return Utils.isPackageInstalled(getContext(), "com.google.android.apps.nexuslauncher", false)
-                ? "com.google.android.apps.nexuslauncher"
-                : "com.android.launcher3";
+        mPkgs = mThemeUtils.getOverlayPackagesForCategory(mCategory, SYSTEMUI_PACKAGE);
     }
 
     @Override
@@ -149,11 +130,11 @@ public class NavigationBarIcons extends SettingsPreferenceFragment {
 
         public Adapter(Context context) {
             this.context = context;
-            mAppliedPkg = mThemeUtils.getOverlayInfos(mCategory, mLauncherPackage).stream()
+            mAppliedPkg = mThemeUtils.getOverlayInfos(mCategory, SYSTEMUI_PACKAGE).stream()
                     .filter(info -> info.isEnabled())
                     .map(info -> info.packageName)
                     .findFirst()
-                    .orElse(mLauncherPackage);
+                    .orElse(SYSTEMUI_PACKAGE);
             mSelectedPkg = mAppliedPkg;
         }
 
@@ -172,7 +153,7 @@ public class NavigationBarIcons extends SettingsPreferenceFragment {
             holder.image2.setBackground(getDrawable(holder.image2.getContext(), navPkg, "ic_sysbar_home"));
             holder.image3.setBackground(getDrawable(holder.image3.getContext(), navPkg, "ic_sysbar_recent"));
 
-            String label = Objects.equals(mLauncherPackage, navPkg)
+            String label = Objects.equals(SYSTEMUI_PACKAGE, navPkg)
                     ? holder.name.getContext().getString(R.string.themes_default_label)
                     : getLabel(holder.name.getContext(), navPkg);
             holder.name.setText(label);
@@ -222,13 +203,23 @@ public class NavigationBarIcons extends SettingsPreferenceFragment {
 
     @Nullable
     public Drawable getDrawable(Context context, String pkg, String drawableName) {
-        if (Objects.equals(pkg, mLauncherPackage)) {
-            pkg = "com.android.settings";
+        final boolean isDefault = Objects.equals(pkg, SYSTEMUI_PACKAGE);
+        Drawable primary = loadPackageDrawable(context, isDefault ? SYSTEMUI_PACKAGE : pkg, drawableName);
+        if (primary != null) {
+            return primary;
         }
+        if (isDefault) {
+            return loadPackageDrawable(context, "com.android.settings", drawableName);
+        }
+        return null;
+    }
+
+    @Nullable
+    private Drawable loadPackageDrawable(Context context, String targetPkg, String drawableName) {
         try {
             PackageManager pm = context.getPackageManager();
-            Resources res = pm.getResourcesForApplication(pkg);
-            int resId = res.getIdentifier(drawableName, "drawable", pkg);
+            Resources res = pm.getResourcesForApplication(targetPkg);
+            int resId = res.getIdentifier(drawableName, "drawable", targetPkg);
             if (resId == 0) {
                 return null;
             }
@@ -248,7 +239,22 @@ public class NavigationBarIcons extends SettingsPreferenceFragment {
     }
 
     public void enableOverlays(String pkg) {
-        OVERLAY_EXECUTOR.execute(() ->
-                mThemeUtils.setOverlayEnabled(mCategory, pkg, mLauncherPackage));
+        final Context appContext = requireContext().getApplicationContext();
+        final boolean isDefault = Objects.equals(pkg, SYSTEMUI_PACKAGE);
+        OVERLAY_EXECUTOR.execute(() -> {
+            mThemeUtils.setOverlayEnabled(mCategory, pkg, SYSTEMUI_PACKAGE);
+            if (Utils.isPackageInstalled(appContext, EXPRESSIVE_LAUNCHER_PACKAGE, false)) {
+                String launcherOverlay = isDefault
+                        ? EXPRESSIVE_LAUNCHER_PACKAGE
+                        : (pkg + ".expressivelauncher");
+                mThemeUtils.setOverlayEnabled(mCategory, launcherOverlay, EXPRESSIVE_LAUNCHER_PACKAGE);
+            }
+            if (Utils.isPackageInstalled(appContext, PIXEL_LAUNCHER_PACKAGE, false)) {
+                String pixelOverlay = isDefault
+                        ? PIXEL_LAUNCHER_PACKAGE
+                        : (pkg + ".nexuslauncher");
+                mThemeUtils.setOverlayEnabled(mCategory, pixelOverlay, PIXEL_LAUNCHER_PACKAGE);
+            }
+        });
     }
 }
