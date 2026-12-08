@@ -40,13 +40,14 @@ internal object HolidayMonet {
 
     private const val SYSTEM_PALETTE = "android.theme.customization.system_palette"
     private const val ACCENT_COLOR = "android.theme.customization.accent_color"
+    private const val SEED_COLOR_LIST = "android.theme.customization.seed_color_list"
     private const val COLOR_SOURCE = "android.theme.customization.color_source"
     private const val THEME_STYLE = "android.theme.customization.theme_style"
     private const val BASE_SEED = "_base_seed_color"
     private const val SECONDARY_SEED = "_secondary_seed_color"
     private const val TIMESTAMP = "_applied_timestamp"
 
-    // A wallpaper color option's keys, which SystemUI drops when the wallpaper changes
+    // A wallpaper color option's keys, which SystemUI/ThemeManagerService drops when wallpaper changes
     private const val DYNAMIC_COLOR = "android.theme.customization.dynamic_color"
     private const val COLOR_INDEX = "android.theme.customization.color_index"
     private const val SOURCE_PRESET = "preset"
@@ -61,7 +62,7 @@ internal object HolidayMonet {
     )
 
     private val WALLPAPER_OPTION_KEYS = listOf(
-        SYSTEM_PALETTE, ACCENT_COLOR, DYNAMIC_COLOR, COLOR_INDEX,
+        SYSTEM_PALETTE, ACCENT_COLOR, SEED_COLOR_LIST, DYNAMIC_COLOR, COLOR_INDEX,
     )
 
     /** Seeds the system palette from [holiday]. False when the setting couldn't be written. */
@@ -79,6 +80,7 @@ internal object HolidayMonet {
         save(prefs, original.toString(), written.toString())
 
         for (key in KEYS) current.put(key, written.get(key))
+        current.remove(SEED_COLOR_LIST)
         current.put(TIMESTAMP, System.currentTimeMillis())
         val ok = try {
             Settings.Secure.putString(
@@ -158,6 +160,11 @@ internal object HolidayMonet {
                 for (key in KEYS) {
                     if (original.has(key)) current.put(key, original.get(key)) else current.remove(key)
                 }
+                if (original.has(SEED_COLOR_LIST)) {
+                    current.put(SEED_COLOR_LIST, original.get(SEED_COLOR_LIST))
+                } else {
+                    current.remove(SEED_COLOR_LIST)
+                }
                 if (homeWallpaperReplaced(context, prefs, original)) {
                     // A wallpaper color option of a home wallpaper the user has since replaced,
                     // which SystemUI left alone under the holiday's preset: drop it as it would
@@ -196,8 +203,11 @@ internal object HolidayMonet {
     ): Boolean {
         val source = original.optString(COLOR_SOURCE)
         if (source == SOURCE_PRESET) return false
-        // Without a palette the colors already come from the wallpaper
-        val palette = parseColor(original.optString(SYSTEM_PALETTE)) ?: return false
+        // Without a palette (or seed_color_list primary) the colors already come from the wallpaper
+        val rawPalette = original.optString(SYSTEM_PALETTE).ifEmpty {
+            original.optJSONArray(SEED_COLOR_LIST)?.optString(0) ?: ""
+        }
+        val palette = parseColor(rawPalette) ?: return false
         checkHomeWallpaper(context, prefs)
         if (!prefs.getBoolean(KEY_HOME_CHANGED, false)) return false
         // Still the holiday's wallpaper: the user's goes back after the colors, and SystemUI
@@ -309,13 +319,18 @@ internal object HolidayMonet {
     private fun snapshot(json: JSONObject): JSONObject {
         val saved = JSONObject()
         for (key in KEYS) json.opt(key)?.let { saved.put(key, it) }
+        json.opt(SEED_COLOR_LIST)?.let { saved.put(SEED_COLOR_LIST, it) }
         return saved
     }
 
     /** Whether every touched key in [current] still holds what we wrote. */
     private fun untouched(current: JSONObject, written: JSONObject?): Boolean =
         written != null &&
-            KEYS.all { key -> current.opt(key)?.toString() == written.opt(key)?.toString() }
+            KEYS.all { key ->
+                val cur = current.opt(key)?.toString()
+                val exp = written.opt(key)?.toString()
+                if (cur == null || exp == null) cur == exp else cur.equals(exp, ignoreCase = true)
+            }
 
     private fun read(resolver: ContentResolver): JSONObject {
         val json = Settings.Secure.getString(

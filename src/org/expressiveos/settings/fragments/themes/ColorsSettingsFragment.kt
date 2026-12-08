@@ -319,19 +319,21 @@ class ColorsSettingsFragment : SettingsPreferenceFragment(),
     private fun applyWallpaperColorsSetting(useWallpaper: Boolean) {
         try {
             val json = getCurrentSettings()
+            json.remove("android.theme.customization.seed_color_list")
             if (useWallpaper) {
                 json.remove("android.theme.customization.system_palette")
                 json.remove("android.theme.customization.accent_color")
+                json.remove("android.theme.customization.dynamic_color")
+                json.remove("android.theme.customization.color_index")
                 json.remove("_base_seed_color")
                 json.put("android.theme.customization.color_source", "home_wallpaper")
             } else {
                 json.put("android.theme.customization.color_source", "preset")
-                if (!json.has("_base_seed_color")) {
-                    val hex = currentSystemAccentHex()
-                    json.put("_base_seed_color", hex)
-                    json.put("android.theme.customization.system_palette", hex)
-                    json.put("android.theme.customization.accent_color", hex)
-                }
+                val existingHex = json.optString("_base_seed_color", "")
+                val hex = existingHex.ifEmpty { currentSystemAccentHex() }
+                json.put("_base_seed_color", hex)
+                json.put("android.theme.customization.system_palette", hex)
+                json.put("android.theme.customization.accent_color", hex)
             }
             applySettings(json)
         } catch (e: Exception) {
@@ -343,6 +345,7 @@ class ColorsSettingsFragment : SettingsPreferenceFragment(),
         try {
             val json = getCurrentSettings()
             val hexColor = String.format("%06X", 0xFFFFFF and argb)
+            json.remove("android.theme.customization.seed_color_list")
             json.put("_base_seed_color", hexColor)
             json.put("android.theme.customization.system_palette", hexColor)
             json.put("android.theme.customization.accent_color", hexColor)
