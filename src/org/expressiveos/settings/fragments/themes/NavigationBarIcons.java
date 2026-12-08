@@ -17,11 +17,22 @@
 
 package org.expressiveos.settings.fragments.themes;
 
+import static android.view.WindowManagerPolicyConstants.NAV_BAR_MODE_3BUTTON;
+import static android.view.WindowManagerPolicyConstants.NAV_BAR_MODE_3BUTTON_OVERLAY;
+import static android.view.WindowManagerPolicyConstants.NAV_BAR_MODE_GESTURAL;
+import static android.view.WindowManagerPolicyConstants.NAV_BAR_MODE_GESTURAL_OVERLAY;
+
 import android.content.Context;
+import android.content.om.IOverlayManager;
 import android.content.pm.PackageManager;
 import android.content.res.Resources;
 import android.graphics.drawable.Drawable;
 import android.os.Bundle;
+import android.os.ServiceManager;
+import android.os.SystemClock;
+import android.os.UserHandle;
+import android.provider.Settings;
+import android.util.Log;
 import android.view.LayoutInflater;
 import android.view.View;
 import android.view.ViewGroup;
@@ -51,6 +62,7 @@ import java.util.concurrent.Executors;
 @SearchIndexable
 public class NavigationBarIcons extends SettingsPreferenceFragment {
 
+    private static final String TAG = "NavigationBarIcons";
     private static final ExecutorService OVERLAY_EXECUTOR = Executors.newSingleThreadExecutor();
     private static final String SYSTEMUI_PACKAGE = "com.android.systemui";
     private static final String EXPRESSIVE_LAUNCHER_PACKAGE = "dev.launcher.expressive.l3";
@@ -261,6 +273,10 @@ public class NavigationBarIcons extends SettingsPreferenceFragment {
         final Context appContext = requireContext().getApplicationContext();
         final boolean isDefault = Objects.equals(pkg, SYSTEMUI_PACKAGE);
         OVERLAY_EXECUTOR.execute(() -> {
+            final IOverlayManager overlayManager = IOverlayManager.Stub.asInterface(
+                    ServiceManager.getService(Context.OVERLAY_SERVICE));
+            final boolean wasThreeButtonMode = isThreeButtonNavigationActive(appContext);
+
             mThemeUtils.setOverlayEnabled(mCategory, pkg, SYSTEMUI_PACKAGE);
             if (Utils.isPackageInstalled(appContext, EXPRESSIVE_LAUNCHER_PACKAGE, false)) {
                 String launcherOverlay = isDefault
@@ -274,6 +290,79 @@ public class NavigationBarIcons extends SettingsPreferenceFragment {
                         : (pkg + ".nexuslauncher");
                 mThemeUtils.setOverlayEnabled(mCategory, pixelOverlay, PIXEL_LAUNCHER_PACKAGE);
             }
+
+            // On Android 17 (ENABLE_TASKBAR_NAVBAR_UNIFICATION=true), the 3-button bar is rendered
+            // by Quickstep's Window{Taskbar}, whose Configuration.diff() ignores @hide
+            // CONFIG_ASSETS_PATHS (0x80000000). Bounce gestural -> threebutton directly via
+            // IOverlayManager (without touching THEME_CUSTOMIZATION_OVERLAY_PACKAGES) so both
+            // ExpressiveLauncher and prebuilt NexusLauncher recreate Taskbar with the new or
+            // restored Default icons immediately.
+            if (wasThreeButtonMode && overlayManager != null) {
+                bounceThreeButtonNavigationForTaskbarRefresh(appContext, overlayManager);
+            }
         });
+    }
+
+    private static boolean isThreeButtonNavigationActive(Context context) {
+        final int navMode = Settings.Secure.getIntForUser(
+                context.getContentResolver(),
+                Settings.Secure.NAVIGATION_MODE,
+                -1,
+                UserHandle.USER_CURRENT);
+        if (navMode >= 0) {
+            return navMode == NAV_BAR_MODE_3BUTTON;
+        }
+        return context.getResources().getInteger(
+                com.android.internal.R.integer.config_navBarInteractionMode) == NAV_BAR_MODE_3BUTTON;
+    }
+
+    private static void bounceThreeButtonNavigationForTaskbarRefresh(
+            Context context, IOverlayManager overlayManager) {
+        SystemClock.sleep(80L);
+        try {
+            setNavigationModeOverlay(overlayManager, NAV_BAR_MODE_GESTURAL_OVERLAY);
+            waitForNavigationMode(context, NAV_BAR_MODE_GESTURAL, 350L);
+            SystemClock.sleep(80L);
+        } finally {
+            setNavigationModeOverlay(overlayManager, NAV_BAR_MODE_3BUTTON_OVERLAY);
+            waitForNavigationMode(context, NAV_BAR_MODE_3BUTTON, 350L);
+        }
+    }
+
+    private static void setNavigationModeOverlay(
+            IOverlayManager overlayManager, String overlayPkg) {
+        final int myUserId = UserHandle.myUserId();
+        try {
+            overlayManager.setEnabledExclusiveInCategory(overlayPkg, UserHandle.USER_CURRENT);
+        } catch (Exception e) {
+            Log.w(TAG, "Failed setEnabledExclusiveInCategory(USER_CURRENT) for " + overlayPkg, e);
+        }
+        try {
+            overlayManager.setEnabledExclusiveInCategory(overlayPkg, UserHandle.USER_SYSTEM);
+        } catch (Exception e) {
+            Log.w(TAG, "Failed setEnabledExclusiveInCategory(USER_SYSTEM) for " + overlayPkg, e);
+        }
+        if (myUserId != UserHandle.USER_SYSTEM) {
+            try {
+                overlayManager.setEnabledExclusiveInCategory(overlayPkg, myUserId);
+            } catch (Exception ignored) {
+            }
+        }
+    }
+
+    private static void waitForNavigationMode(
+            Context context, int expectedMode, long timeoutMs) {
+        final long deadline = SystemClock.uptimeMillis() + timeoutMs;
+        while (SystemClock.uptimeMillis() < deadline) {
+            final int current = Settings.Secure.getIntForUser(
+                    context.getContentResolver(),
+                    Settings.Secure.NAVIGATION_MODE,
+                    -1,
+                    UserHandle.USER_CURRENT);
+            if (current == expectedMode) {
+                return;
+            }
+            SystemClock.sleep(25L);
+        }
     }
 }
