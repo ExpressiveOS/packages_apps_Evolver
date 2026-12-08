@@ -204,14 +204,33 @@ public class NavigationBarIcons extends SettingsPreferenceFragment {
     @Nullable
     public Drawable getDrawable(Context context, String pkg, String drawableName) {
         final boolean isDefault = Objects.equals(pkg, SYSTEMUI_PACKAGE);
-        Drawable primary = loadPackageDrawable(context, isDefault ? SYSTEMUI_PACKAGE : pkg, drawableName);
-        if (primary != null) {
-            return primary;
-        }
+        Drawable drawable;
         if (isDefault) {
-            return loadPackageDrawable(context, "com.android.settings", drawableName);
+            // SystemUI's own ic_sysbar_* vectors reference the SystemUI-private theme attribute
+            // ?attr/singleToneColor, which resolves to transparent (0x00000000) under Settings'
+            // theme (and would also reflect any currently enabled SystemUI navbar overlay rather
+            // than stock default). Resolve the bundled opaque Settings/Evolver vectors instead.
+            int resId = getDefaultDrawableResId(drawableName);
+            drawable = resId != 0
+                    ? context.getDrawable(resId)
+                    : loadPackageDrawable(context, context.getPackageName(), drawableName);
+        } else {
+            drawable = loadPackageDrawable(context, pkg, drawableName);
         }
-        return null;
+        return drawable != null ? drawable.mutate() : null;
+    }
+
+    private static int getDefaultDrawableResId(String drawableName) {
+        switch (drawableName) {
+            case "ic_sysbar_back":
+                return R.drawable.ic_sysbar_back;
+            case "ic_sysbar_home":
+                return R.drawable.ic_sysbar_home;
+            case "ic_sysbar_recent":
+                return R.drawable.ic_sysbar_recent;
+            default:
+                return 0;
+        }
     }
 
     @Nullable
