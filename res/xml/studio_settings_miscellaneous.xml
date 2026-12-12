@@ -36,6 +36,13 @@
         android:key="miscellaneous_gestures_category"
         android:title="@string/gestures_category_title">
 
+        <!-- Pie controls -->
+        <Preference
+            android:key="eos_pie_controls"
+            android:title="@string/pie_controls_title"
+            android:summary="@string/pie_controls_summary"
+            android:fragment="org.expressiveos.settings.fragments.miscellaneous.PieSettingsFragment" />
+
         <!-- Three fingers swipe action -->
         <org.expressiveos.settings.preferences.PickerListPreference
             android:key="three_fingers_swipe"

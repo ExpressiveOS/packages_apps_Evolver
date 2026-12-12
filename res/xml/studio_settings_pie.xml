@@ -1,0 +1,88 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: ExpressiveOS
+     SPDX-License-Identifier: Apache-2.0
+-->
+<PreferenceScreen
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:settings="http://schemas.android.com/apk/res/com.android.settings"
+    android:title="@string/pie_controls_title">
+
+    <org.expressiveos.settings.preferences.SystemSettingMainSwitchPreference
+        android:key="eos_pie_enabled"
+        android:title="@string/pie_controls_enable_title"
+        android:defaultValue="false" />
+
+    <PreferenceCategory
+        android:key="pie_trigger_category"
+        android:title="@string/pie_trigger_category_title">
+
+        <org.expressiveos.settings.preferences.SystemSettingListPreference
+            android:key="eos_pie_edges"
+            android:title="@string/pie_edges_title"
+            android:dialogTitle="@string/pie_edges_title"
+            android:entries="@array/pie_edges_entries"
+            android:entryValues="@array/pie_edges_values"
+            android:defaultValue="2"
+            android:dependency="eos_pie_enabled" />
+
+        <org.expressiveos.settings.preferences.SystemSettingListPreference
+            android:key="eos_pie_zone"
+            android:title="@string/pie_zone_title"
+            android:dialogTitle="@string/pie_zone_title"
+            android:entries="@array/pie_zone_entries"
+            android:entryValues="@array/pie_zone_values"
+            android:defaultValue="0"
+            android:dependency="eos_pie_enabled" />
+
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        android:key="pie_appearance_category"
+        android:title="@string/pie_appearance_category_title">
+
+        <org.expressiveos.settings.preferences.SystemSettingListPreference
+            android:key="eos_pie_style"
+            android:title="@string/pie_style_title"
+            android:dialogTitle="@string/pie_style_title"
+            android:entries="@array/pie_style_entries"
+            android:entryValues="@array/pie_style_values"
+            android:defaultValue="0"
+            android:dependency="eos_pie_enabled" />
+
+        <org.expressiveos.settings.preferences.SystemSettingSwitchPreference
+            android:key="eos_pie_show_status"
+            android:title="@string/pie_show_status_title"
+            android:summary="@string/pie_show_status_summary"
+            android:defaultValue="true"
+            android:dependency="eos_pie_enabled" />
+
+        <org.expressiveos.settings.preferences.SystemSettingSeekBarPreference
+            android:key="eos_pie_scale"
+            android:title="@string/pie_scale_title"
+            android:summary="@string/pie_scale_summary"
+            android:defaultValue="100"
+            android:max="150"
+            settings:min="60"
+            settings:interval="5"
+            settings:units="%"
+            android:dependency="eos_pie_enabled" />
+
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        android:key="pie_actions_category"
+        android:title="@string/pie_actions_category_title">
+
+        <MultiSelectListPreference
+            android:key="eos_pie_actions"
+            android:title="@string/pie_actions_title"
+            android:dialogTitle="@string/pie_actions_title"
+            android:entries="@array/pie_actions_entries"
+            android:entryValues="@array/pie_actions_values"
+            android:persistent="false"
+            android:dependency="eos_pie_enabled" />
+
+    </PreferenceCategory>
+
+</PreferenceScreen>
