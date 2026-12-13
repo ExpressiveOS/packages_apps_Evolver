@@ -160,6 +160,7 @@
             android:title="@string/eos_qs_preset_title"
             android:entries="@array/eos_qs_preset_entries"
             android:entryValues="@array/eos_qs_preset_values"
+            android:persistent="false"
             android:defaultValue="0" />
 
         <Preference

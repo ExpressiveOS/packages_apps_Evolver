@@ -23,7 +23,9 @@ import androidx.preference.ListPreference;
 import androidx.preference.Preference;
 import androidx.preference.Preference.OnPreferenceChangeListener;
 import androidx.preference.PreferenceCategory;
+import androidx.preference.PreferenceDataStore;
 import androidx.preference.SwitchPreferenceCompat;
+import androidx.preference.TwoStatePreference;
 
 import com.android.internal.logging.nano.MetricsProto.MetricsEvent;
 
@@ -259,6 +261,42 @@ public class QuickSettings extends SettingsPreferenceFragment implements
         super.onPause();
     }
 
+    private void setListValueWithoutPersist(ListPreference pref, String value) {
+        if (pref == null) return;
+        final PreferenceDataStore store = pref.getPreferenceDataStore();
+        final boolean wasPersistent = pref.isPersistent();
+        pref.setPersistent(false);
+        if (store != null) {
+            pref.setPreferenceDataStore(null);
+        }
+        try {
+            pref.setValue(value);
+        } finally {
+            if (store != null) {
+                pref.setPreferenceDataStore(store);
+            }
+            pref.setPersistent(wasPersistent);
+        }
+    }
+
+    private void setCheckedWithoutPersist(TwoStatePreference pref, boolean checked) {
+        if (pref == null) return;
+        final PreferenceDataStore store = pref.getPreferenceDataStore();
+        final boolean wasPersistent = pref.isPersistent();
+        pref.setPersistent(false);
+        if (store != null) {
+            pref.setPreferenceDataStore(null);
+        }
+        try {
+            pref.setChecked(checked);
+        } finally {
+            if (store != null) {
+                pref.setPreferenceDataStore(store);
+            }
+            pref.setPersistent(wasPersistent);
+        }
+    }
+
     private void refreshReactivePreferences() {
         final Context context = getContext();
         if (context == null) return;
@@ -266,43 +304,41 @@ public class QuickSettings extends SettingsPreferenceFragment implements
         mSyncingUi = true;
         try {
             int presetId = EosQsStudioSync.readCurrentPresetId(resolver);
-            if (mQsPreset != null) {
-                mQsPreset.setValue(String.valueOf(presetId));
-            }
+            setListValueWithoutPersist(mQsPreset, String.valueOf(presetId));
+
             int panelStyle = Settings.System.getIntForUser(
                     resolver, Settings.System.QS_PANEL_STYLE, 0, UserHandle.USER_CURRENT);
-            if (mQsPanelStyle != null) {
-                mQsPanelStyle.setValue(String.valueOf(panelStyle));
-            }
+            setListValueWithoutPersist(mQsPanelStyle, String.valueOf(panelStyle));
             updatePanelStylePrefs(panelStyle);
 
             boolean volEnabled = EosQsStudioSync.isVolumeSliderEnabled(resolver);
-            if (mQsVolumeSliderSwitch != null) {
-                mQsVolumeSliderSwitch.setChecked(volEnabled);
-            }
-            if (mVolumeSliderMode != null) {
-                int volMode = Settings.System.getIntForUser(
-                        resolver,
-                        Settings.System.QS_SHOW_VOLUME_SLIDER,
-                        3,
-                        UserHandle.USER_CURRENT);
-                mVolumeSliderMode.setValue(String.valueOf(volMode));
-            }
-            if (mBrightnessSliderPosition != null) {
-                int pos = Settings.Secure.getIntForUser(
-                        resolver,
-                        Settings.Secure.QS_BRIGHTNESS_SLIDER_POSITION,
-                        0,
-                        UserHandle.USER_CURRENT);
-                mBrightnessSliderPosition.setValue(String.valueOf(pos));
-            }
+            setCheckedWithoutPersist(mQsVolumeSliderSwitch, volEnabled);
+
+            int volMode = Settings.System.getIntForUser(
+                    resolver,
+                    Settings.System.QS_SHOW_VOLUME_SLIDER,
+                    3,
+                    UserHandle.USER_CURRENT);
+            setListValueWithoutPersist(mVolumeSliderMode, String.valueOf(volMode));
+
+            int pos = Settings.Secure.getIntForUser(
+                    resolver,
+                    Settings.Secure.QS_BRIGHTNESS_SLIDER_POSITION,
+                    0,
+                    UserHandle.USER_CURRENT);
+            setListValueWithoutPersist(mBrightnessSliderPosition, String.valueOf(pos));
+
             if (mQsTileLabelHide != null) {
                 boolean hidden = Settings.System.getIntForUser(
                         resolver,
                         Settings.System.QS_TILE_LABEL_HIDE,
                         0,
                         UserHandle.USER_CURRENT) != 0;
-                mQsTileLabelHide.setChecked(hidden);
+                if (mQsTileLabelHide instanceof TwoStatePreference) {
+                    setCheckedWithoutPersist((TwoStatePreference) mQsTileLabelHide, hidden);
+                } else {
+                    mQsTileLabelHide.setChecked(hidden);
+                }
             }
             if (mQsTileIconShape instanceof QSTileIconShapePreference) {
                 ((QSTileIconShapePreference) mQsTileIconShape).updateSummary();
@@ -406,7 +442,7 @@ public class QuickSettings extends SettingsPreferenceFragment implements
             }
             if (mQsVolumeSliderSwitch != null) {
                 mSyncingUi = true;
-                mQsVolumeSliderSwitch.setChecked(mode != 0);
+                setCheckedWithoutPersist(mQsVolumeSliderSwitch, mode != 0);
                 mSyncingUi = false;
             }
             return true;
