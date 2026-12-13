@@ -1539,4 +1539,22 @@
         <item>dialogs</item>
         <item>pie</item>
     </string-array>
+
+    <string-array name="eos_qs_preset_entries" translatable="false">
+        <item>@string/eos_qs_preset_expressive</item>
+        <item>@string/eos_qs_preset_classic</item>
+        <item>@string/eos_qs_preset_liquid_glass</item>
+        <item>@string/eos_qs_preset_bento</item>
+        <item>@string/eos_qs_preset_blueprint</item>
+        <item>@string/eos_qs_preset_soft_tonal</item>
+    </string-array>
+
+    <string-array name="eos_qs_preset_values" translatable="false">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+        <item>4</item>
+        <item>5</item>
+    </string-array>
 </resources>
