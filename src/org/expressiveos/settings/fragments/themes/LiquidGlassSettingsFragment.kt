@@ -11,6 +11,7 @@ import android.os.Handler
 import android.os.Looper
 import android.os.UserHandle
 import android.provider.Settings
+import androidx.preference.ListPreference
 import androidx.preference.MultiSelectListPreference
 import androidx.preference.Preference
 import com.android.internal.logging.nano.MetricsProto
@@ -20,6 +21,8 @@ import com.android.settings.search.BaseSearchIndexProvider
 import com.android.settingslib.search.SearchIndexable
 import com.android.settingslib.widget.BannerMessagePreference
 import java.util.Locale
+import org.expressiveos.settings.preferences.SystemSettingSeekBarPreference
+import org.expressiveos.settings.preferences.SystemSettingSwitchPreference
 
 @SearchIndexable
 class LiquidGlassSettingsFragment :
@@ -27,15 +30,15 @@ class LiquidGlassSettingsFragment :
     Preference.OnPreferenceChangeListener {
 
     private var blurDisabledBanner: BannerMessagePreference? = null
-    private var materialPref: Preference? = null
-    private var blurStrengthPref: Preference? = null
-    private var refractionPref: Preference? = null
-    private var rimLightPref: Preference? = null
-    private var rimWidthPref: Preference? = null
-    private var dispersionPref: Preference? = null
-    private var tintPref: Preference? = null
-    private var tiltPref: Preference? = null
-    private var touchGlowPref: Preference? = null
+    private var materialPref: ListPreference? = null
+    private var blurStrengthPref: SystemSettingSeekBarPreference? = null
+    private var refractionPref: SystemSettingSeekBarPreference? = null
+    private var rimLightPref: SystemSettingSeekBarPreference? = null
+    private var rimWidthPref: SystemSettingSeekBarPreference? = null
+    private var dispersionPref: SystemSettingSeekBarPreference? = null
+    private var tintPref: SystemSettingSeekBarPreference? = null
+    private var tiltPref: SystemSettingSwitchPreference? = null
+    private var touchGlowPref: SystemSettingSwitchPreference? = null
     private var surfacesPref: MultiSelectListPreference? = null
 
     private val observer = object : ContentObserver(Handler(Looper.getMainLooper())) {
@@ -75,14 +78,6 @@ class LiquidGlassSettingsFragment :
         touchGlowPref = findPreference(KEY_TOUCH_GLOW)
 
         surfacesPref = findPreference<MultiSelectListPreference>(KEY_SURFACES)?.apply {
-            val raw = Settings.System.getStringForUser(
-                contentResolver,
-                Settings.System.EOS_GLASS_SURFACES,
-                UserHandle.USER_CURRENT,
-            )
-            val initial = parseOrDefault(this, raw)
-            values = initial.toSet()
-            summary = formatSurfacesSummary(this, initial)
             onPreferenceChangeListener = this@LiquidGlassSettingsFragment
         }
 
@@ -92,12 +87,14 @@ class LiquidGlassSettingsFragment :
     override fun onResume() {
         super.onResume()
         val cr = contentResolver
-        cr.registerContentObserver(
-            Settings.System.getUriFor(Settings.System.EOS_GLASS_MATERIAL),
-            false,
-            observer,
-            UserHandle.USER_ALL,
-        )
+        for (key in OBSERVED_SYSTEM_KEYS) {
+            cr.registerContentObserver(
+                Settings.System.getUriFor(key),
+                false,
+                observer,
+                UserHandle.USER_ALL,
+            )
+        }
         cr.registerContentObserver(
             Settings.Global.getUriFor(Settings.Global.DISABLE_WINDOW_BLURS),
             false,
@@ -155,7 +152,71 @@ class LiquidGlassSettingsFragment :
             0,
             UserHandle.USER_CURRENT,
         ).coerceIn(0, 2)
+        materialPref?.let { pref ->
+            val targetValue = materialId.toString()
+            if (pref.value != targetValue) {
+                pref.value = targetValue
+            }
+        }
         updateDependenciesForMaterial(materialId)
+
+        syncSeekBar(blurStrengthPref, Settings.System.EOS_GLASS_BLUR_STRENGTH, 50, 0, 100)
+        syncSeekBar(refractionPref, Settings.System.EOS_GLASS_REFRACTION, 50, 0, 100)
+        syncSeekBar(rimLightPref, Settings.System.EOS_GLASS_RIM_LIGHT, 65, 0, 100)
+        syncSeekBar(rimWidthPref, Settings.System.EOS_GLASS_RIM_WIDTH, 14, 4, 32)
+        syncSeekBar(dispersionPref, Settings.System.EOS_GLASS_DISPERSION, 40, 0, 100)
+        syncSeekBar(tintPref, Settings.System.EOS_GLASS_TINT, 22, 0, 100)
+        syncSwitch(tiltPref, Settings.System.EOS_GLASS_TILT_ENABLED, true)
+        syncSwitch(touchGlowPref, Settings.System.EOS_GLASS_TOUCH_GLOW, true)
+
+        surfacesPref?.let { pref ->
+            val raw = Settings.System.getStringForUser(
+                contentResolver,
+                Settings.System.EOS_GLASS_SURFACES,
+                UserHandle.USER_CURRENT,
+            )
+            val parsed = parseOrDefault(pref, raw)
+            if (pref.values != parsed.toSet()) {
+                pref.values = parsed.toSet()
+            }
+            pref.summary = formatSurfacesSummary(pref, parsed)
+        }
+    }
+
+    private fun syncSeekBar(
+        pref: SystemSettingSeekBarPreference?,
+        key: String,
+        defaultVal: Int,
+        minVal: Int,
+        maxVal: Int,
+    ) {
+        pref ?: return
+        val value = Settings.System.getIntForUser(
+            contentResolver,
+            key,
+            defaultVal,
+            UserHandle.USER_CURRENT,
+        ).coerceIn(minVal, maxVal)
+        if (pref.value != value) {
+            pref.value = value
+        }
+    }
+
+    private fun syncSwitch(
+        pref: SystemSettingSwitchPreference?,
+        key: String,
+        defaultVal: Boolean,
+    ) {
+        pref ?: return
+        val enabled = Settings.System.getIntForUser(
+            contentResolver,
+            key,
+            if (defaultVal) 1 else 0,
+            UserHandle.USER_CURRENT,
+        ) != 0
+        if (pref.isChecked != enabled) {
+            pref.isChecked = enabled
+        }
     }
 
     private fun updateDependenciesForMaterial(materialId: Int) {
@@ -222,6 +283,19 @@ class LiquidGlassSettingsFragment :
         private const val KEY_TILT_ENABLED = "eos_glass_tilt_enabled"
         private const val KEY_TOUCH_GLOW = "eos_glass_touch_glow"
         private const val KEY_SURFACES = "eos_glass_surfaces"
+
+        private val OBSERVED_SYSTEM_KEYS = listOf(
+            Settings.System.EOS_GLASS_MATERIAL,
+            Settings.System.EOS_GLASS_BLUR_STRENGTH,
+            Settings.System.EOS_GLASS_REFRACTION,
+            Settings.System.EOS_GLASS_RIM_LIGHT,
+            Settings.System.EOS_GLASS_RIM_WIDTH,
+            Settings.System.EOS_GLASS_DISPERSION,
+            Settings.System.EOS_GLASS_TINT,
+            Settings.System.EOS_GLASS_TILT_ENABLED,
+            Settings.System.EOS_GLASS_TOUCH_GLOW,
+            Settings.System.EOS_GLASS_SURFACES,
+        )
 
         private val DEFAULT_SURFACES = listOf(
             "qs_tiles",

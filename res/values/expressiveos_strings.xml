@@ -1633,4 +1633,5 @@
     <string name="liquid_glass_footer_summary">Glass blur and specular shaders pause automatically during Battery Saver or Pure Black dark theme to preserve battery life and OLED blacks.</string>
     <string name="liquid_glass_preview_title">Expressive Glass</string>
     <string name="liquid_glass_preview_subtitle">Drag across the card to preview live optics</string>
+    <string name="liquid_glass_preview_a11y">Expressive glass live preview, mode: <xliff:g id="mode" example="Liquid glass">%1$s</xliff:g>. Touch and drag to preview touch light pool.</string>
 </resources>
