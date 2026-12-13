@@ -5,6 +5,7 @@
 
 package org.expressiveos.settings.fragments.themes
 
+import android.app.UiModeManager
 import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
@@ -30,6 +31,7 @@ import android.os.UserHandle
 import android.provider.Settings
 import android.util.AttributeSet
 import android.util.TypedValue
+import android.view.CrossWindowBlurListeners
 import android.view.Gravity
 import android.view.MotionEvent
 import android.view.View
@@ -39,6 +41,8 @@ import android.widget.LinearLayout
 import android.widget.TextView
 import androidx.core.graphics.ColorUtils
 import com.android.settings.R
+import java.util.function.Consumer
+import kotlin.math.abs
 import kotlin.math.min
 import kotlin.math.roundToInt
 
@@ -56,6 +60,7 @@ class LiquidGlassPreviewView @JvmOverloads constructor(
     private val density = context.resources.displayMetrics.density
     private val mainHandler = Handler(Looper.getMainLooper())
     private val powerManager = context.getSystemService(PowerManager::class.java)
+    private val uiModeManager = context.getSystemService(UiModeManager::class.java)
 
     private var material = 0
     private var blurStrength = 50
@@ -66,13 +71,21 @@ class LiquidGlassPreviewView @JvmOverloads constructor(
     private var tint = 22
     private var touchGlowEnabled = true
     private var disableBlurs = false
+    private var wmBlurEnabled = true
     private var pureBlackDark = false
     private var isPowerSaveActive = false
+    private var highContrastActive = false
+
+    private var cachedBlurEffect: RenderEffect? = null
+    private var lastCachedBlurRadius = -1f
+    private var lastCachedBlurActive = false
 
     private var touchX = 0f
     private var touchY = 0f
     private var touchAlpha = 0f
     private var powerReceiverRegistered = false
+    private var wmBlurListenerRegistered = false
+    private var contrastListenerRegistered = false
 
     private var backdropLinearShader: LinearGradient? = null
     private var orb1Shader: RadialGradient? = null
@@ -97,6 +110,15 @@ class LiquidGlassPreviewView @JvmOverloads constructor(
         }
     }
 
+    private val wmBlurListener = Consumer<Boolean> { enabled ->
+        wmBlurEnabled = enabled
+        applyPreviewEffect()
+    }
+
+    private val contrastChangeListener = UiModeManager.ContrastChangeListener {
+        reloadFromSettings()
+    }
+
     init {
         importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_YES
         val marginH = dp(24f).roundToInt()
@@ -116,6 +138,7 @@ class LiquidGlassPreviewView @JvmOverloads constructor(
         }
 
         badgeTextView.apply {
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 11f)
             typeface = Typeface.create(typeface, Typeface.BOLD)
             val pH = dp(10f).roundToInt()
@@ -131,6 +154,7 @@ class LiquidGlassPreviewView @JvmOverloads constructor(
         innerText.addView(badgeTextView, badgeLp)
 
         titleTextView.apply {
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             setText(R.string.liquid_glass_preview_title)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 17f)
             typeface = Typeface.create(typeface, Typeface.BOLD)
@@ -138,6 +162,7 @@ class LiquidGlassPreviewView @JvmOverloads constructor(
         innerText.addView(titleTextView)
 
         subtitleTextView.apply {
+            importantForAccessibility = View.IMPORTANT_FOR_ACCESSIBILITY_NO
             setText(R.string.liquid_glass_preview_subtitle)
             setTextSize(TypedValue.COMPLEX_UNIT_SP, 12f)
         }
@@ -180,10 +205,32 @@ class LiquidGlassPreviewView @JvmOverloads constructor(
             UserHandle.USER_ALL,
         )
         cr.registerContentObserver(
+            Settings.Secure.getUriFor(Settings.Secure.ACCESSIBILITY_HIGH_TEXT_CONTRAST_ENABLED),
+            false,
+            settingsObserver,
+            UserHandle.USER_ALL,
+        )
+        cr.registerContentObserver(
             Settings.Global.getUriFor(Settings.Global.DISABLE_WINDOW_BLURS),
             false,
             settingsObserver,
         )
+        if (!wmBlurListenerRegistered && CrossWindowBlurListeners.CROSS_WINDOW_BLUR_SUPPORTED) {
+            wmBlurListenerRegistered = runCatching {
+                CrossWindowBlurListeners.getInstance()
+                    .addListener(context.mainExecutor, wmBlurListener)
+                true
+            }.getOrDefault(false)
+        }
+        if (!contrastListenerRegistered) {
+            contrastListenerRegistered = runCatching {
+                uiModeManager?.addContrastChangeListener(
+                    context.mainExecutor,
+                    contrastChangeListener,
+                )
+                uiModeManager != null
+            }.getOrDefault(false)
+        }
         if (!powerReceiverRegistered) {
             runCatching {
                 context.registerReceiver(
@@ -199,10 +246,21 @@ class LiquidGlassPreviewView @JvmOverloads constructor(
 
     override fun onDetachedFromWindow() {
         context.contentResolver.unregisterContentObserver(settingsObserver)
+        if (wmBlurListenerRegistered) {
+            runCatching { CrossWindowBlurListeners.getInstance().removeListener(wmBlurListener) }
+            wmBlurListenerRegistered = false
+        }
+        if (contrastListenerRegistered) {
+            runCatching { uiModeManager?.removeContrastChangeListener(contrastChangeListener) }
+            contrastListenerRegistered = false
+        }
         if (powerReceiverRegistered) {
             runCatching { context.unregisterReceiver(powerSaveReceiver) }
             powerReceiverRegistered = false
         }
+        cachedBlurEffect = null
+        lastCachedBlurRadius = -1f
+        lastCachedBlurActive = false
         backdropView.setBackdropRenderEffect(null)
         glassCardView.setBackdropRenderEffect(null)
         super.onDetachedFromWindow()
@@ -282,6 +340,12 @@ class LiquidGlassPreviewView @JvmOverloads constructor(
             UserHandle.USER_CURRENT,
         ) != 0
         disableBlurs = Settings.Global.getInt(cr, Settings.Global.DISABLE_WINDOW_BLURS, 0) != 0
+        wmBlurEnabled = if (CrossWindowBlurListeners.CROSS_WINDOW_BLUR_SUPPORTED) {
+            runCatching { CrossWindowBlurListeners.getInstance().isCrossWindowBlurEnabled }
+                .getOrDefault(true)
+        } else {
+            false
+        }
         isPowerSaveActive = powerManager?.isPowerSaveMode == true
 
         val nightMode = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
@@ -299,12 +363,25 @@ class LiquidGlassPreviewView @JvmOverloads constructor(
             UserHandle.USER_CURRENT,
         ) == 1
         pureBlackDark = nightMode && (eosBlack || berryBlack)
+        val highTextContrast = Settings.Secure.getIntForUser(
+            cr,
+            Settings.Secure.ACCESSIBILITY_HIGH_TEXT_CONTRAST_ENABLED,
+            0,
+            UserHandle.USER_CURRENT,
+        ) == 1
+        val uiContrast = runCatching { uiModeManager?.contrast ?: 0f }.getOrDefault(0f)
+        highContrastActive = highTextContrast || uiContrast >= 0.5f
 
         applyPreviewEffect()
     }
 
     private fun isGlassActive(): Boolean =
-        material != 0 && !disableBlurs && !isPowerSaveActive && !pureBlackDark
+        material != 0 &&
+            !disableBlurs &&
+            wmBlurEnabled &&
+            !isPowerSaveActive &&
+            !pureBlackDark &&
+            !highContrastActive
 
     private fun applyPreviewEffect() {
         val active = isGlassActive()
@@ -312,8 +389,8 @@ class LiquidGlassPreviewView @JvmOverloads constructor(
             Configuration.UI_MODE_NIGHT_YES
 
         val modeTextRes = when {
-            pureBlackDark || disableBlurs || isPowerSaveActive ->
-                R.string.liquid_glass_material_solid
+            pureBlackDark || disableBlurs || !wmBlurEnabled ||
+                isPowerSaveActive || highContrastActive -> R.string.liquid_glass_material_solid
             material == 1 -> R.string.liquid_glass_material_frosted
             material == 2 -> R.string.liquid_glass_material_liquid
             else -> R.string.liquid_glass_material_solid
@@ -329,14 +406,24 @@ class LiquidGlassPreviewView @JvmOverloads constructor(
             val s = blurStrength.toFloat()
             val scale = (0.15f + 0.0105f * s + 0.00013f * s * s).coerceIn(0.15f, 2.5f)
             val blurRadius = (dp(20f) * scale).coerceIn(2f, 96f)
-            val effect = runCatching {
-                val blur = RenderEffect.createBlurEffect(
-                    blurRadius, blurRadius, Shader.TileMode.CLAMP)
-                val matrix = ColorMatrix().apply { setSaturation(1.45f) }
-                RenderEffect.createColorFilterEffect(ColorMatrixColorFilter(matrix), blur)
-            }.getOrNull()
-            glassCardView.setBackdropRenderEffect(effect)
-        } else {
+            if (!lastCachedBlurActive || abs(blurRadius - lastCachedBlurRadius) > 0.25f) {
+                cachedBlurEffect = runCatching {
+                    val blur = RenderEffect.createBlurEffect(
+                        blurRadius,
+                        blurRadius,
+                        Shader.TileMode.CLAMP,
+                    )
+                    val matrix = ColorMatrix().apply { setSaturation(1.45f) }
+                    RenderEffect.createColorFilterEffect(ColorMatrixColorFilter(matrix), blur)
+                }.getOrNull()
+                lastCachedBlurRadius = blurRadius
+                lastCachedBlurActive = true
+                glassCardView.setBackdropRenderEffect(cachedBlurEffect)
+            }
+        } else if (lastCachedBlurActive || cachedBlurEffect != null) {
+            cachedBlurEffect = null
+            lastCachedBlurRadius = -1f
+            lastCachedBlurActive = false
             glassCardView.setBackdropRenderEffect(null)
         }
 
@@ -355,7 +442,21 @@ class LiquidGlassPreviewView @JvmOverloads constructor(
         titleTextView.setTextColor(primaryInk)
         subtitleTextView.setTextColor(subtitleInk)
         badgeTextView.setTextColor(primaryInk)
-        badgeTextView.setBackgroundColor(ColorUtils.setAlphaComponent(primaryInk, 0x22))
+        val badgeContrastPill = ColorUtils.setAlphaComponent(
+            if (ColorUtils.calculateLuminance(primaryInk) > 0.5) {
+                0xFF0B1020.toInt()
+            } else {
+                0xFFFFFFFF.toInt()
+            },
+            0x2E,
+        )
+        val badgeOverCard = ColorUtils.compositeColors(badgeContrastPill, fillColor)
+        val badgeBg = if (worstCaseContrast(badgeOverCard, primaryInk) >= 4.5) {
+            badgeContrastPill
+        } else {
+            Color.TRANSPARENT
+        }
+        badgeTextView.setBackgroundColor(badgeBg)
 
         glassCardView.cardBgColor = fillColor
         glassCardView.invalidate()
