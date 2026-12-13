@@ -26,7 +26,7 @@ TMPD="$(mktemp -d)"
 trap 'rm -rf "$TMPD"' EXIT
 
 EVOLVER_ROOT="$SCRIPT_DIR/.."
-"$KOTLINC" \
+timeout --kill-after=10 120 "$KOTLINC" \
     -cp "$FW_JAR:$ROBO_JAR:$ANDROID_CURRENT" \
     -d "$TMPD" \
     "$EVOLVER_ROOT/src/org/expressiveos/settings/preferences/QSTileIconShapes.kt" \
@@ -34,7 +34,7 @@ EVOLVER_ROOT="$SCRIPT_DIR/.."
     "$SCRIPT_DIR/src/org/expressiveos/settings/fragments/quicksettings/EosQsStudioSyncInteropTest.kt"
 
 cd "$ROBO_DIR"
-"$JAVA_BIN" \
+timeout --kill-after=10 300 "$JAVA_BIN" \
     -Drobolectric=true \
     -Drobolectric.offline=true \
     -Drobolectric.dependency.dir="$ANDROID_ALL_DIR" \

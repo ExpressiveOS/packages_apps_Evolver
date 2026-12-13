@@ -11,6 +11,7 @@ import android.os.UserHandle
 import android.provider.Settings
 import android.util.Base64
 import androidx.test.core.app.ApplicationProvider
+import com.android.systemui.eos.EosSameThreadWatchdogRule
 import com.android.systemui.qs.panels.shared.model.EosQsIconShapeCatalog
 import com.android.systemui.qs.panels.shared.model.EosQsPreset
 import com.android.systemui.qs.panels.shared.model.EosQsThemeCodec
@@ -22,12 +23,18 @@ import java.nio.charset.StandardCharsets
 import org.expressiveos.settings.preferences.QSTileIconShapes as EvolverIconShapes
 import org.json.JSONObject
 import org.junit.Before
+import org.junit.Rule
 import org.junit.Test
+import org.junit.rules.TestRule
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
 
 @RunWith(RobolectricTestRunner::class)
 class EosQsStudioSyncInteropTest {
+
+    @Rule(order = 1)
+    @JvmField
+    val perTestTimeout: TestRule = EosSameThreadWatchdogRule(timeoutMs = 15_000L)
 
     private lateinit var resolver: ContentResolver
 
@@ -173,5 +180,25 @@ class EosQsStudioSyncInteropTest {
         val dirty = "  \u202EMy\u0007 Look\n\t\u2066RTL\u2069  "
         assertThat(EosQsStudioSync.sanitizeName(dirty))
             .isEqualTo(EosQsThemeCodec.sanitizeThemeName(dirty))
+    }
+
+    @Test
+    fun applyPreset_preservesTileSpansAcrossPresetSwitches() {
+        val withSpan = EosQsThemeSpec.defaultForPreset(EosQsPreset.BENTO).copy(
+            tileSpans = mapOf("wifi" to TileSpan(2, 2)),
+        )
+        assertThat(
+            EosQsStudioSync.importShareCode(resolver, EosQsThemeCodec.exportShareCode(withSpan))
+        ).isTrue()
+
+        EosQsStudioSync.applyPreset(resolver, EosQsPreset.LIQUID_GLASS.id)
+        val raw = Settings.System.getStringForUser(
+            resolver,
+            Settings.System.EOS_QS_THEME_SPEC,
+            UserHandle.USER_CURRENT,
+        )
+        val decoded = EosQsThemeCodec.decode(raw)
+        assertThat(decoded.preset).isEqualTo(EosQsPreset.LIQUID_GLASS)
+        assertThat(decoded.spanFor("wifi")).isEqualTo(TileSpan(2, 2))
     }
 }

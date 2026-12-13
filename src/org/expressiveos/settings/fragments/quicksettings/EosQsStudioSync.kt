@@ -190,12 +190,14 @@ object EosQsStudioSync {
                 UserHandle.USER_CURRENT,
             ) == 0
         }.getOrDefault(true)
+        val preservedSpans = currentObj.optJSONObject("tileSpans")
         val def = defaultsForPreset(presetId).copy(columnsOverride = preservedCols)
         val obj = buildBoundedCanonicalJson(
             presetId = presetId,
             def = def,
             showVolume = showVolume,
             brightnessTop = brightnessTop,
+            tileSpans = preservedSpans,
         )
         persistSpecObject(cr, obj, presetId, def)
     }
