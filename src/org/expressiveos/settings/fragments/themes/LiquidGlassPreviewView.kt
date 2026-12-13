@@ -640,16 +640,26 @@ class LiquidGlassPreviewView @JvmOverloads constructor(
             val isLiquid = material == 2
             val rimPx = (rimWidthDp * density).coerceIn(1f, 0.45f * min(w, h))
 
-            rt.setFloatUniform("uResolution", w, h)
-            rt.setFloatUniform("uRadii", corner, corner, corner, corner)
-            rt.setFloatUniform("uRimWidth", rimPx)
-            rt.setFloatUniform("uLightDir", -0.4472136f, -0.8944272f)
-            rt.setFloatUniform("uRimLight", rimLight / 100f)
-            rt.setFloatUniform("uRefraction", if (isLiquid) refraction / 100f else 0f)
-            rt.setFloatUniform("uDispersion", if (isLiquid) dispersion / 100f else 0f)
-            rt.setFloatUniform("uTouchPos", touchX.coerceIn(0f, w), touchY.coerceIn(0f, h))
-            rt.setFloatUniform("uTouchAlpha", if (touchGlowEnabled) touchAlpha else 0f)
-            rt.setFloatUniform("uIsLightTheme", isLight)
+            val uniformsBound = runCatching {
+                rt.setFloatUniform("uResolution", w, h)
+                rt.setFloatUniform("uRadii", corner, corner, corner, corner)
+                rt.setFloatUniform("uRimWidth", rimPx)
+                rt.setFloatUniform("uLightDir", -0.4472136f, -0.8944272f)
+                rt.setFloatUniform("uRimLight", rimLight / 100f)
+                rt.setFloatUniform("uRefraction", if (isLiquid) refraction / 100f else 0f)
+                rt.setFloatUniform("uDispersion", if (isLiquid) dispersion / 100f else 0f)
+                rt.setFloatUniform("uTouchPos", touchX.coerceIn(0f, w), touchY.coerceIn(0f, h))
+                rt.setFloatUniform("uTouchAlpha", if (touchGlowEnabled) touchAlpha else 0f)
+                rt.setFloatUniform("uIsLightTheme", isLight)
+            }.isSuccess
+            if (!uniformsBound) {
+                shaderFailed = true
+                runtimeShader = null
+                shaderPaint.shader = null
+                borderPaint.color = 0x33FFFFFF
+                canvas.drawRoundRect(0.5f, 0.5f, w - 0.5f, h - 0.5f, corner, corner, borderPaint)
+                return
+            }
 
             shaderPaint.shader = rt
             canvas.drawRect(0f, 0f, w, h, shaderPaint)
