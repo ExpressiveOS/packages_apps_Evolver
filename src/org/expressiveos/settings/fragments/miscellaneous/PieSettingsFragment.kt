@@ -56,7 +56,7 @@ class PieSettingsFragment : SettingsPreferenceFragment(), Preference.OnPreferenc
         }
         if (ordered.size > MAX_ACTIONS) {
             context?.let {
-                Toast.makeText(it, R.string.pie_actions_max_error, Toast.LENGTH_SHORT).show()
+                Toast.makeText(it, getString(R.string.pie_actions_max_error, MAX_ACTIONS), Toast.LENGTH_SHORT).show()
             }
             return false
         }

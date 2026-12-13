@@ -85,4 +85,9 @@
 
     </PreferenceCategory>
 
+    <com.android.settingslib.widget.FooterPreference
+        android:key="pie_talkback_footer"
+        android:title="@string/pie_talkback_footer_summary"
+        android:selectable="false" />
+
 </PreferenceScreen>
