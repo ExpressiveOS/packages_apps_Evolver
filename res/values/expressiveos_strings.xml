@@ -1648,7 +1648,7 @@
     <string name="eos_qs_copy_share_code_summary">Copy a shareable theme code for your current QS preset and layout</string>
     <string name="eos_qs_import_share_code_title">Import QS Look Code</string>
     <string name="eos_qs_import_share_code_summary">Paste an eosqs1: look code or theme JSON to apply instantly</string>
-    <string name="eos_qs_import_share_code_hint">eosqs1:...</string>
+    <string name="eos_qs_import_share_code_hint" translatable="false">eosqs1:...</string>
     <string name="eos_qs_import_action">Apply</string>
     <string name="eos_qs_share_code_copied_toast">QS look code copied</string>
     <string name="eos_qs_share_code_applied_toast">QS look code applied</string>

@@ -472,7 +472,12 @@ public class QuickSettings extends SettingsPreferenceFragment implements
                 return false;
             }
             if (resolver != null) {
-                EosQsStudioSync.applyPreset(resolver, value == 1 ? 1 : 0);
+                boolean wantClassic = value == 1;
+                boolean currentlyClassic =
+                        EosQsStudioSync.readCurrentPresetId(resolver) == 1;
+                if (wantClassic != currentlyClassic) {
+                    EosQsStudioSync.applyPreset(resolver, wantClassic ? 1 : 0);
+                }
             }
             updatePanelStylePrefs(value);
             refreshReactivePreferences();
