@@ -1404,6 +1404,14 @@
     <string name="shake_gestures_action_title">Shake gesture action</string>
     <string name="shake_gestures_intensity_title">Shake sensitivity</string>
     <string name="shake_gestures_intensity_summary">Adjust the sensitivity of shake detection</string>
+    <string name="torch_long_press_power_gesture_title">Long press power for flashlight</string>
+    <string name="torch_long_press_power_gesture_summary">Hold the power button while the screen is off to turn the flashlight on or off</string>
+    <string name="torch_long_press_power_timeout_title">Turn flashlight off automatically</string>
+    <string name="torch_long_press_power_timeout_never">Never</string>
+    <string name="torch_long_press_power_timeout_1min">After 1 minute</string>
+    <string name="torch_long_press_power_timeout_2min">After 2 minutes</string>
+    <string name="torch_long_press_power_timeout_5min">After 5 minutes</string>
+    <string name="torch_long_press_power_timeout_10min">After 10 minutes</string>
     <string name="flashlight_on_call_title">Blink flashlight on incoming call</string>
     <string name="flashlight_on_call_disabled">Disabled</string>
     <string name="flashlight_on_call_ringer">When ringing</string>
