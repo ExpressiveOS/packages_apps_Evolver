@@ -54,6 +54,12 @@ class PieSettingsFragment : SettingsPreferenceFragment(), Preference.OnPreferenc
             }
             return false
         }
+        if (ordered.size > MAX_ACTIONS) {
+            context?.let {
+                Toast.makeText(it, R.string.pie_actions_max_error, Toast.LENGTH_SHORT).show()
+            }
+            return false
+        }
 
         Settings.System.putStringForUser(
             contentResolver,
@@ -75,6 +81,7 @@ class PieSettingsFragment : SettingsPreferenceFragment(), Preference.OnPreferenc
             ?.map { it.trim().lowercase(Locale.ROOT) }
             ?.filter { it in valid }
             ?.distinct()
+            ?.take(MAX_ACTIONS)
             .orEmpty()
         return parsed.ifEmpty { DEFAULT_ACTIONS.filter { it in valid } }
     }
@@ -99,6 +106,7 @@ class PieSettingsFragment : SettingsPreferenceFragment(), Preference.OnPreferenc
 
     companion object {
         private const val KEY_ACTIONS = "eos_pie_actions"
+        private const val MAX_ACTIONS = 9
         private val DEFAULT_ACTIONS = listOf(
             "back",
             "home",

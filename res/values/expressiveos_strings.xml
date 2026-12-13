@@ -1591,4 +1591,5 @@
     <string name="pie_action_assistant">Assistant</string>
     <string name="pie_action_camera">Camera</string>
     <string name="pie_actions_min_error">Select at least one action</string>
+    <string name="pie_actions_max_error">Maximum 9 actions can be selected</string>
 </resources>
