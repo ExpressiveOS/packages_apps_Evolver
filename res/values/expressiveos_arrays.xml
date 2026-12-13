@@ -1510,4 +1510,33 @@
         <item>assistant</item>
         <item>camera</item>
     </string-array>
+    <string-array name="liquid_glass_material_entries" translatable="false">
+        <item>@string/liquid_glass_material_solid</item>
+        <item>@string/liquid_glass_material_frosted</item>
+        <item>@string/liquid_glass_material_liquid</item>
+    </string-array>
+
+    <string-array name="liquid_glass_material_values" translatable="false">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+    </string-array>
+
+    <string-array name="liquid_glass_surfaces_entries" translatable="false">
+        <item>@string/liquid_glass_surface_qs_tiles</item>
+        <item>@string/liquid_glass_surface_shade_notifications</item>
+        <item>@string/liquid_glass_surface_volume_panel</item>
+        <item>@string/liquid_glass_surface_power_menu</item>
+        <item>@string/liquid_glass_surface_dialogs</item>
+        <item>@string/liquid_glass_surface_pie</item>
+    </string-array>
+
+    <string-array name="liquid_glass_surfaces_values" translatable="false">
+        <item>qs_tiles</item>
+        <item>shade_notifications</item>
+        <item>volume_panel</item>
+        <item>power_menu</item>
+        <item>dialogs</item>
+        <item>pie</item>
+    </string-array>
 </resources>

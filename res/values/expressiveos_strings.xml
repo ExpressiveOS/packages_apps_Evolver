@@ -1593,4 +1593,44 @@
     <string name="pie_actions_min_error">Select at least one action</string>
     <string name="pie_actions_max_error">Maximum <xliff:g id="count" example="9">%1$d</xliff:g> actions can be selected</string>
     <string name="pie_talkback_footer_summary">Pie controls automatically pause while TalkBack touch exploration or an on-screen keyboard is active.</string>
+    <!-- Liquid Glass -->
+    <string name="liquid_glass_title">Liquid glass</string>
+    <string name="liquid_glass_summary">Translucent blur, specular bevel rims, and light refraction</string>
+    <string name="liquid_glass_material_title">Glass material</string>
+    <string name="liquid_glass_material_solid">Solid</string>
+    <string name="liquid_glass_material_frosted">Frosted glass</string>
+    <string name="liquid_glass_material_liquid">Liquid glass</string>
+    <string name="liquid_glass_tuning_category_title">Optics and rim lighting</string>
+    <string name="liquid_glass_blur_strength_title">Blur intensity</string>
+    <string name="liquid_glass_blur_strength_summary">Adjust backdrop blur depth behind translucent surfaces</string>
+    <string name="liquid_glass_refraction_title">Edge refraction</string>
+    <string name="liquid_glass_refraction_summary">Bevel lens highlight intensity in Liquid glass mode</string>
+    <string name="liquid_glass_rim_light_title">Specular rim light</string>
+    <string name="liquid_glass_rim_light_summary">Directional Fresnel catch-light brightness along edges</string>
+    <string name="liquid_glass_rim_width_title">Rim bevel width</string>
+    <string name="liquid_glass_rim_width_summary">Width of the beveled light falloff along corners</string>
+    <string name="liquid_glass_dispersion_title">Chromatic dispersion</string>
+    <string name="liquid_glass_dispersion_summary">Subtle prismatic R/G/B separation on Liquid specular edges</string>
+    <string name="liquid_glass_tint_title">Surface tint</string>
+    <string name="liquid_glass_tint_summary">Balance backdrop translucency and legibility contrast</string>
+    <string name="liquid_glass_interaction_category_title">Dynamic lighting</string>
+    <string name="liquid_glass_tilt_enabled_title">Tilt-reactive light</string>
+    <string name="liquid_glass_tilt_enabled_summary">Shift specular highlights gently as you tilt your phone</string>
+    <string name="liquid_glass_touch_glow_title">Touch light pool</string>
+    <string name="liquid_glass_touch_glow_summary">Softly illuminate glass edges beneath your finger</string>
+    <string name="liquid_glass_surfaces_category_title">System surfaces</string>
+    <string name="liquid_glass_surfaces_title">Enabled surfaces</string>
+    <string name="liquid_glass_surfaces_none">None</string>
+    <string name="liquid_glass_surface_qs_tiles">Quick Settings tiles</string>
+    <string name="liquid_glass_surface_shade_notifications">Notifications</string>
+    <string name="liquid_glass_surface_volume_panel">Volume panel</string>
+    <string name="liquid_glass_surface_power_menu">Power menu</string>
+    <string name="liquid_glass_surface_dialogs">System dialogs</string>
+    <string name="liquid_glass_surface_pie">Pie controls</string>
+    <string name="liquid_glass_blur_disabled_title">Window blurs are turned off</string>
+    <string name="liquid_glass_blur_disabled_summary">System window blur is disabled in developer options. Turn it on to see frosted and liquid glass effects.</string>
+    <string name="liquid_glass_enable_blurs_action">Enable blurs</string>
+    <string name="liquid_glass_footer_summary">Glass blur and specular shaders pause automatically during Battery Saver or Pure Black dark theme to preserve battery life and OLED blacks.</string>
+    <string name="liquid_glass_preview_title">Expressive Glass</string>
+    <string name="liquid_glass_preview_subtitle">Drag across the card to preview live optics</string>
 </resources>

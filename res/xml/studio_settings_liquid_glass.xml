@@ -1,0 +1,136 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: ExpressiveOS
+     SPDX-License-Identifier: Apache-2.0
+-->
+<PreferenceScreen
+    xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    xmlns:settings="http://schemas.android.com/apk/res/com.android.settings"
+    android:title="@string/liquid_glass_title">
+
+    <com.android.settingslib.widget.LayoutPreference
+        android:key="eos_glass_preview"
+        android:layout="@layout/liquid_glass_preview"
+        android:selectable="false"
+        app:allowDividerBelow="false"
+        settings:searchable="false" />
+
+    <com.android.settingslib.widget.BannerMessagePreference
+        android:key="eos_glass_blur_disabled_banner"
+        android:title="@string/liquid_glass_blur_disabled_title"
+        android:summary="@string/liquid_glass_blur_disabled_summary"
+        settings:searchable="false" />
+
+    <org.expressiveos.settings.preferences.SystemSettingListPreference
+        android:key="eos_glass_material"
+        android:title="@string/liquid_glass_material_title"
+        android:dialogTitle="@string/liquid_glass_material_title"
+        android:entries="@array/liquid_glass_material_entries"
+        android:entryValues="@array/liquid_glass_material_values"
+        android:defaultValue="0" />
+
+    <PreferenceCategory
+        android:key="liquid_glass_tuning_category"
+        android:title="@string/liquid_glass_tuning_category_title">
+
+        <org.expressiveos.settings.preferences.SystemSettingSeekBarPreference
+            android:key="eos_glass_blur_strength"
+            android:title="@string/liquid_glass_blur_strength_title"
+            android:summary="@string/liquid_glass_blur_strength_summary"
+            android:defaultValue="50"
+            android:max="100"
+            settings:min="0"
+            settings:interval="1"
+            settings:units="%" />
+
+        <org.expressiveos.settings.preferences.SystemSettingSeekBarPreference
+            android:key="eos_glass_refraction"
+            android:title="@string/liquid_glass_refraction_title"
+            android:summary="@string/liquid_glass_refraction_summary"
+            android:defaultValue="50"
+            android:max="100"
+            settings:min="0"
+            settings:interval="1"
+            settings:units="%" />
+
+        <org.expressiveos.settings.preferences.SystemSettingSeekBarPreference
+            android:key="eos_glass_rim_light"
+            android:title="@string/liquid_glass_rim_light_title"
+            android:summary="@string/liquid_glass_rim_light_summary"
+            android:defaultValue="65"
+            android:max="100"
+            settings:min="0"
+            settings:interval="1"
+            settings:units="%" />
+
+        <org.expressiveos.settings.preferences.SystemSettingSeekBarPreference
+            android:key="eos_glass_rim_width"
+            android:title="@string/liquid_glass_rim_width_title"
+            android:summary="@string/liquid_glass_rim_width_summary"
+            android:defaultValue="14"
+            android:max="32"
+            settings:min="4"
+            settings:interval="1"
+            settings:units="dp" />
+
+        <org.expressiveos.settings.preferences.SystemSettingSeekBarPreference
+            android:key="eos_glass_dispersion"
+            android:title="@string/liquid_glass_dispersion_title"
+            android:summary="@string/liquid_glass_dispersion_summary"
+            android:defaultValue="40"
+            android:max="100"
+            settings:min="0"
+            settings:interval="1"
+            settings:units="%" />
+
+        <org.expressiveos.settings.preferences.SystemSettingSeekBarPreference
+            android:key="eos_glass_tint"
+            android:title="@string/liquid_glass_tint_title"
+            android:summary="@string/liquid_glass_tint_summary"
+            android:defaultValue="22"
+            android:max="100"
+            settings:min="0"
+            settings:interval="1"
+            settings:units="%" />
+
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        android:key="liquid_glass_interaction_category"
+        android:title="@string/liquid_glass_interaction_category_title">
+
+        <org.expressiveos.settings.preferences.SystemSettingSwitchPreference
+            android:key="eos_glass_tilt_enabled"
+            android:title="@string/liquid_glass_tilt_enabled_title"
+            android:summary="@string/liquid_glass_tilt_enabled_summary"
+            android:defaultValue="true" />
+
+        <org.expressiveos.settings.preferences.SystemSettingSwitchPreference
+            android:key="eos_glass_touch_glow"
+            android:title="@string/liquid_glass_touch_glow_title"
+            android:summary="@string/liquid_glass_touch_glow_summary"
+            android:defaultValue="true" />
+
+    </PreferenceCategory>
+
+    <PreferenceCategory
+        android:key="liquid_glass_surfaces_category"
+        android:title="@string/liquid_glass_surfaces_category_title">
+
+        <MultiSelectListPreference
+            android:key="eos_glass_surfaces"
+            android:title="@string/liquid_glass_surfaces_title"
+            android:dialogTitle="@string/liquid_glass_surfaces_title"
+            android:entries="@array/liquid_glass_surfaces_entries"
+            android:entryValues="@array/liquid_glass_surfaces_values"
+            android:persistent="false" />
+
+    </PreferenceCategory>
+
+    <com.android.settingslib.widget.FooterPreference
+        android:key="liquid_glass_footer"
+        android:title="@string/liquid_glass_footer_summary"
+        android:selectable="false" />
+
+</PreferenceScreen>
