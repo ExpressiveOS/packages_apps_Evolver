@@ -47,9 +47,10 @@ import kotlin.math.min
 import kotlin.math.roundToInt
 
 /**
- * Interactive preview card inside Expressive Studio demonstrating live intra-window
- * [View.setBackdropRenderEffect] Gaussian blur over a vivid gradient backdrop paired with the
- * clean-room AGSL Liquid/Frosted glass rim shader, WCAG AA contrast floor, and touch light pool.
+ * Interactive preview card inside Expressive Studio and the What's New wizard demonstrating live
+ * intra-window [View.setBackdropRenderEffect] Gaussian blur over a vivid gradient backdrop paired
+ * with the clean-room iOS 27 flat frosted hairline AGSL shader, WCAG AA contrast floor, and touch
+ * light pool.
  */
 class LiquidGlassPreviewView @JvmOverloads constructor(
     context: Context,
@@ -57,18 +58,167 @@ class LiquidGlassPreviewView @JvmOverloads constructor(
     defStyleAttr: Int = 0,
 ) : FrameLayout(context, attrs, defStyleAttr) {
 
+    companion object {
+        private const val DEFAULT_BLUR_STRENGTH = 65
+        private const val DEFAULT_REFRACTION = 45
+        private const val DEFAULT_RIM_LIGHT = 55
+        private const val DEFAULT_RIM_WIDTH_DP = 2
+        private const val MIN_RIM_WIDTH_DP = 1
+        private const val MAX_RIM_WIDTH_DP = 6
+        private const val DEFAULT_DISPERSION = 25
+        private const val DEFAULT_TINT = 20
+        private const val CARD_CORNER_RADIUS_DP = 28f
+
+        private const val DEFAULT_LIGHT_DIR_X = -0.4472136f
+        private const val DEFAULT_LIGHT_DIR_Y = -0.8944272f
+
+        private val OBSERVED_SYSTEM_KEYS = listOf(
+            Settings.System.EOS_GLASS_MATERIAL,
+            Settings.System.EOS_GLASS_BLUR_STRENGTH,
+            Settings.System.EOS_GLASS_REFRACTION,
+            Settings.System.EOS_GLASS_RIM_LIGHT,
+            Settings.System.EOS_GLASS_RIM_WIDTH,
+            Settings.System.EOS_GLASS_DISPERSION,
+            Settings.System.EOS_GLASS_TINT,
+            Settings.System.EOS_GLASS_TILT_ENABLED,
+            Settings.System.EOS_GLASS_TOUCH_GLOW,
+        )
+
+        private const val PREVIEW_AGSL = """
+            uniform float2 uResolution;
+            uniform float4 uRadii;
+            uniform float uRimWidth;
+            uniform float uDensity;
+            uniform float2 uLightDir;
+            uniform float uRimLight;
+            uniform float uRefraction;
+            uniform float uDispersion;
+            uniform float uTintAlpha;
+            uniform float4 uTintColor;
+            uniform float2 uTouchPos;
+            uniform float uTouchAlpha;
+            uniform float uIsLightTheme;
+            uniform float uSuppressInteriorTint;
+
+            half4 main(float2 fragCoord) {
+                if (uResolution.x <= 1.0 || uResolution.y <= 1.0) {
+                    return half4(0.0);
+                }
+
+                float2 halfSize = 0.5 * uResolution;
+                float2 p = fragCoord - halfSize;
+
+                float r = (p.x >= 0.0)
+                    ? ((p.y >= 0.0) ? uRadii.z : uRadii.y)
+                    : ((p.y >= 0.0) ? uRadii.w : uRadii.x);
+                float maxR = 0.5 * min(uResolution.x, uResolution.y);
+                r = clamp(r, 0.0, maxR);
+
+                float2 q = abs(p) - halfSize + float2(r);
+                float qMax = max(q.x, q.y);
+                float2 qPos = max(q, float2(0.0));
+                float dist = min(qMax, 0.0) + length(qPos) - r;
+
+                float insideMask = 1.0 - smoothstep(-0.75, 0.75, dist);
+                if (insideMask <= 0.001) {
+                    return half4(0.0);
+                }
+
+                float depth = max(0.0, -dist);
+                float rimW = max(1.0, min(uRimWidth, 0.35 * min(uResolution.x, uResolution.y)));
+                if (depth > rimW && uTouchAlpha <= 0.001) {
+                    if (uSuppressInteriorTint > 0.5) {
+                        return half4(0.0);
+                    }
+                    float maxDim = max(uResolution.x, uResolution.y);
+                    float planeSheen = 0.024 * clamp(dot(p / maxDim, uLightDir), -1.0, 1.0);
+                    float sheetA = clamp(uTintAlpha + max(0.0, planeSheen), 0.0, 1.0) * insideMask;
+                    if (sheetA <= 0.0001) {
+                        return half4(0.0);
+                    }
+                    float sheenLift = clamp(max(0.0, planeSheen) * 8.0, 0.0, 0.25);
+                    float3 sheetRgb = mix(uTintColor.rgb, float3(1.0), sheenLift);
+                    return half4(half3(sheetRgb * sheetA), half(sheetA));
+                }
+
+                float2 signP = float2(p.x >= 0.0 ? 1.0 : -1.0, p.y >= 0.0 ? 1.0 : -1.0);
+                float2 normal;
+                float qLen = length(qPos);
+                if (qLen > 0.0001) {
+                    normal = (qPos / qLen) * signP;
+                } else if (q.x > q.y) {
+                    normal = float2(signP.x, 0.0);
+                } else {
+                    normal = float2(0.0, signP.y);
+                }
+
+                float safeDensity = max(1.0, uDensity);
+                float hairline = exp(-depth / max(1.0, 1.15 * safeDensity));
+                float nDotL = dot(normal, uLightDir);
+                float primaryFresnel = pow(max(0.0, nDotL), 1.55);
+                float grazingBounce = pow(max(0.0, -nDotL), 2.35) * 0.18;
+                float specularGlint = pow(max(0.0, nDotL), 6.0) * (0.30 + 0.45 * uRefraction);
+
+                float microEdge = exp(-depth / max(1.0, rimW * 0.55));
+                float rimEnergy = (
+                    (0.22 + 0.78 * (primaryFresnel + grazingBounce)) * hairline
+                        + specularGlint * hairline
+                        + microEdge * uRefraction * 0.22 * (0.35 + 0.65 * primaryFresnel)
+                ) * uRimLight;
+
+                float dispShift = 0.85 * safeDensity * uDispersion;
+                float edgeR = exp(-max(0.0, depth - dispShift * 0.5) / max(1.0, rimW * 0.55));
+                float edgeB = exp(-(depth + dispShift * 0.5) / max(1.0, rimW * 0.55));
+                float dispMix = microEdge * uDispersion * (0.30 + 0.70 * (primaryFresnel + grazingBounce));
+                float3 dispTint = float3(
+                    mix(1.0, 1.0 + 0.24 * (edgeR - microEdge + 0.06), dispMix),
+                    mix(1.0, 1.0 + 0.04 * (microEdge - edgeB), dispMix),
+                    mix(1.0, 1.0 + 0.28 * (edgeB - edgeR + 0.08), dispMix)
+                );
+
+                float3 baseHighlight = mix(
+                    float3(0.96, 0.98, 1.0), float3(1.0, 1.0, 1.0), uIsLightTheme);
+                float lightThemeAtten = mix(1.0, 0.84, uIsLightTheme);
+                float suppressTint = step(0.5, uSuppressInteriorTint);
+
+                float touchRadius = max(36.0, 0.42 * min(uResolution.x, uResolution.y));
+                float dTouch = length(fragCoord - uTouchPos);
+                float gaussian = exp(-(dTouch * dTouch) / (2.0 * touchRadius * touchRadius * 0.25));
+                float touchEnergy = gaussian * (0.14 + 0.34 * microEdge) * uTouchAlpha;
+
+                float3 glowRgb = clamp(
+                    baseHighlight * dispTint * (rimEnergy * lightThemeAtten + touchEnergy),
+                    0.0,
+                    1.0
+                ) * insideMask;
+                float glowA = clamp(max(glowRgb.r, max(glowRgb.g, glowRgb.b)), 0.0, 1.0);
+
+                float maxDim = max(uResolution.x, uResolution.y);
+                float planeSheen = 0.024 * clamp(dot(p / maxDim, uLightDir), -1.0, 1.0);
+                float sheenLift = clamp(max(0.0, planeSheen) * 8.0, 0.0, 0.25);
+                float3 tintRgb = mix(uTintColor.rgb, float3(1.0), sheenLift);
+                float tintA = (1.0 - suppressTint)
+                    * clamp(uTintAlpha + max(0.0, planeSheen), 0.0, 1.0) * insideMask;
+
+                float3 outRgb = glowRgb + tintRgb * tintA * (1.0 - glowA);
+                float outA = clamp(glowA + tintA * (1.0 - glowA), 0.0, 1.0);
+                return half4(half3(outRgb), half(outA));
+            }
+        """
+    }
+
     private val density = context.resources.displayMetrics.density
     private val mainHandler = Handler(Looper.getMainLooper())
     private val powerManager = context.getSystemService(PowerManager::class.java)
     private val uiModeManager = context.getSystemService(UiModeManager::class.java)
 
     private var material = 0
-    private var blurStrength = 50
-    private var refraction = 50
-    private var rimLight = 65
-    private var rimWidthDp = 14
-    private var dispersion = 40
-    private var tint = 22
+    private var blurStrength = DEFAULT_BLUR_STRENGTH
+    private var refraction = DEFAULT_REFRACTION
+    private var rimLight = DEFAULT_RIM_LIGHT
+    private var rimWidthDp = DEFAULT_RIM_WIDTH_DP
+    private var dispersion = DEFAULT_DISPERSION
+    private var tint = DEFAULT_TINT
     private var touchGlowEnabled = true
     private var disableBlurs = false
     private var wmBlurEnabled = true
@@ -178,6 +328,11 @@ class LiquidGlassPreviewView @JvmOverloads constructor(
         }
         addView(glassCardView, cardLp)
 
+        reloadFromSettings()
+    }
+
+    /** Immediately refreshes the preview card against current [Settings] values. */
+    fun refreshFromSettings() {
         reloadFromSettings()
     }
 
@@ -300,37 +455,37 @@ class LiquidGlassPreviewView @JvmOverloads constructor(
         blurStrength = Settings.System.getIntForUser(
             cr,
             Settings.System.EOS_GLASS_BLUR_STRENGTH,
-            50,
+            DEFAULT_BLUR_STRENGTH,
             UserHandle.USER_CURRENT,
         ).coerceIn(0, 100)
         refraction = Settings.System.getIntForUser(
             cr,
             Settings.System.EOS_GLASS_REFRACTION,
-            50,
+            DEFAULT_REFRACTION,
             UserHandle.USER_CURRENT,
         ).coerceIn(0, 100)
         rimLight = Settings.System.getIntForUser(
             cr,
             Settings.System.EOS_GLASS_RIM_LIGHT,
-            65,
+            DEFAULT_RIM_LIGHT,
             UserHandle.USER_CURRENT,
         ).coerceIn(0, 100)
         rimWidthDp = Settings.System.getIntForUser(
             cr,
             Settings.System.EOS_GLASS_RIM_WIDTH,
-            14,
+            DEFAULT_RIM_WIDTH_DP,
             UserHandle.USER_CURRENT,
-        ).coerceIn(4, 32)
+        ).coerceIn(MIN_RIM_WIDTH_DP, MAX_RIM_WIDTH_DP)
         dispersion = Settings.System.getIntForUser(
             cr,
             Settings.System.EOS_GLASS_DISPERSION,
-            40,
+            DEFAULT_DISPERSION,
             UserHandle.USER_CURRENT,
         ).coerceIn(0, 100)
         tint = Settings.System.getIntForUser(
             cr,
             Settings.System.EOS_GLASS_TINT,
-            22,
+            DEFAULT_TINT,
             UserHandle.USER_CURRENT,
         ).coerceIn(0, 100)
         touchGlowEnabled = Settings.System.getIntForUser(
@@ -612,7 +767,9 @@ class LiquidGlassPreviewView @JvmOverloads constructor(
             clipToOutline = true
             outlineProvider = object : ViewOutlineProvider() {
                 override fun getOutline(view: View, outline: Outline) {
-                    outline.setRoundRect(0, 0, view.width, view.height, dp(22f))
+                    val maxCorner = 0.5f * min(view.width.toFloat(), view.height.toFloat())
+                    val corner = dp(CARD_CORNER_RADIUS_DP).coerceIn(0f, maxCorner)
+                    outline.setRoundRect(0, 0, view.width, view.height, corner)
                 }
             }
         }
@@ -622,7 +779,7 @@ class LiquidGlassPreviewView @JvmOverloads constructor(
             val w = width.toFloat()
             val h = height.toFloat()
             if (w <= 1f || h <= 1f) return
-            val corner = dp(22f)
+            val corner = min(dp(CARD_CORNER_RADIUS_DP), 0.5f * min(w, h))
 
             fillPaint.color = cardBgColor
             canvas.drawRoundRect(0f, 0f, w, h, corner, corner, fillPaint)
@@ -638,19 +795,24 @@ class LiquidGlassPreviewView @JvmOverloads constructor(
                 Configuration.UI_MODE_NIGHT_YES
             val isLight = if (nightMode) 0f else 1f
             val isLiquid = material == 2
-            val rimPx = (rimWidthDp * density).coerceIn(1f, 0.45f * min(w, h))
+            val safeDensity = if (density.isFinite()) density.coerceAtLeast(1f) else 1f
+            val rimPx = (rimWidthDp * safeDensity).coerceIn(1f, 0.35f * min(w, h))
 
             val uniformsBound = runCatching {
                 rt.setFloatUniform("uResolution", w, h)
                 rt.setFloatUniform("uRadii", corner, corner, corner, corner)
                 rt.setFloatUniform("uRimWidth", rimPx)
-                rt.setFloatUniform("uLightDir", -0.4472136f, -0.8944272f)
+                rt.setFloatUniform("uDensity", safeDensity)
+                rt.setFloatUniform("uLightDir", DEFAULT_LIGHT_DIR_X, DEFAULT_LIGHT_DIR_Y)
                 rt.setFloatUniform("uRimLight", rimLight / 100f)
                 rt.setFloatUniform("uRefraction", if (isLiquid) refraction / 100f else 0f)
                 rt.setFloatUniform("uDispersion", if (isLiquid) dispersion / 100f else 0f)
+                rt.setFloatUniform("uTintAlpha", 0f)
+                rt.setFloatUniform("uTintColor", 1f, 1f, 1f, 1f)
                 rt.setFloatUniform("uTouchPos", touchX.coerceIn(0f, w), touchY.coerceIn(0f, h))
                 rt.setFloatUniform("uTouchAlpha", if (touchGlowEnabled) touchAlpha else 0f)
                 rt.setFloatUniform("uIsLightTheme", isLight)
+                rt.setFloatUniform("uSuppressInteriorTint", 0f)
             }.isSuccess
             if (!uniformsBound) {
                 shaderFailed = true
@@ -677,90 +839,5 @@ class LiquidGlassPreviewView @JvmOverloads constructor(
             }
             return created
         }
-    }
-
-    companion object {
-        private val OBSERVED_SYSTEM_KEYS = listOf(
-            Settings.System.EOS_GLASS_MATERIAL,
-            Settings.System.EOS_GLASS_BLUR_STRENGTH,
-            Settings.System.EOS_GLASS_REFRACTION,
-            Settings.System.EOS_GLASS_RIM_LIGHT,
-            Settings.System.EOS_GLASS_RIM_WIDTH,
-            Settings.System.EOS_GLASS_DISPERSION,
-            Settings.System.EOS_GLASS_TINT,
-            Settings.System.EOS_GLASS_TILT_ENABLED,
-            Settings.System.EOS_GLASS_TOUCH_GLOW,
-        )
-
-        private const val PREVIEW_AGSL = """
-            uniform float2 uResolution;
-            uniform float4 uRadii;
-            uniform float uRimWidth;
-            uniform float2 uLightDir;
-            uniform float uRimLight;
-            uniform float uRefraction;
-            uniform float uDispersion;
-            uniform float2 uTouchPos;
-            uniform float uTouchAlpha;
-            uniform float uIsLightTheme;
-
-            half4 main(float2 fragCoord) {
-                if (uResolution.x <= 1.0 || uResolution.y <= 1.0) return half4(0.0);
-                float2 halfSize = 0.5 * uResolution;
-                float2 p = fragCoord - halfSize;
-                float r = clamp(uRadii.x, 0.0, 0.5 * min(uResolution.x, uResolution.y));
-                float2 q = abs(p) - halfSize + float2(r);
-                float dist = min(max(q.x, q.y), 0.0) + length(max(q, float2(0.0))) - r;
-                float insideMask = 1.0 - smoothstep(-0.75, 0.75, dist);
-                if (insideMask <= 0.001) return half4(0.0);
-
-                float depth = max(0.0, -dist);
-                float rimW = max(1.0, min(uRimWidth, 0.45 * min(uResolution.x, uResolution.y)));
-                if (depth > rimW && uTouchAlpha <= 0.001) return half4(0.0);
-
-                float2 signP = float2(p.x >= 0.0 ? 1.0 : -1.0, p.y >= 0.0 ? 1.0 : -1.0);
-                float2 qPos = max(q, float2(0.0));
-                float qLen = length(qPos);
-                float2 normal = (qLen > 0.0001) ? ((qPos / qLen) * signP)
-                    : ((q.x > q.y) ? float2(signP.x, 0.0) : float2(0.0, signP.y));
-
-                float rimPhase = clamp(depth / rimW, 0.0, 1.0);
-                float bevel = pow(1.0 - rimPhase, 2.0);
-                float hairline = exp(-depth * 0.85);
-                float nDotL = dot(normal, uLightDir);
-                float primaryLight = pow(max(0.0, nDotL), 1.35);
-                float bounceLight = pow(max(0.0, -nDotL), 2.2) * 0.28;
-                float glint = pow(max(0.0, nDotL), 7.0) * (0.45 + 0.55 * uRefraction);
-                float causticBand =
-                    sin(rimPhase * 3.14159265) * (0.28 + 0.72 * abs(nDotL)) * uRefraction * 0.34;
-                float rimEnergy =
-                    ((0.14 + 0.86 * (primaryLight + bounceLight))
-                        * bevel * (1.0 + 0.50 * uRefraction)
-                        + glint * hairline
-                        + causticBand) * uRimLight;
-
-                float dispShift = 2.4 * uDispersion;
-                float dR = max(0.0, depth - dispShift * 0.5);
-                float tR = pow(clamp(1.0 - dR / rimW, 0.0, 1.0), 2.1);
-                float tB = pow(clamp(1.0 - (depth + dispShift * 0.5) / rimW, 0.0, 1.0), 1.9);
-                float dispMix = uDispersion * (0.35 + 0.65 * (primaryLight + bounceLight));
-                float3 dispTint = float3(
-                    mix(1.0, 1.0 + 0.34 * (tR - bevel + 0.12), dispMix),
-                    mix(1.0, 1.0 + 0.06 * (bevel - tB), dispMix),
-                    mix(1.0, 1.0 + 0.38 * (tB - tR + 0.14), dispMix)
-                );
-
-                float touchRadius = max(36.0, 0.42 * min(uResolution.x, uResolution.y));
-                float dTouch = length(fragCoord - uTouchPos);
-                float gaussian = exp(-(dTouch * dTouch) / (2.0 * touchRadius * touchRadius * 0.25));
-                float touchEnergy = gaussian * (0.16 + 0.52 * bevel) * uTouchAlpha;
-
-                float lightAtten = mix(1.0, 0.82, uIsLightTheme);
-                float3 glowRgb = clamp(
-                    dispTint * (rimEnergy * lightAtten + touchEnergy), 0.0, 1.0) * insideMask;
-                float glowA = clamp(max(glowRgb.r, max(glowRgb.g, glowRgb.b)), 0.0, 1.0);
-                return half4(half3(glowRgb), half(glowA));
-            }
-        """
     }
 }

@@ -47,24 +47,20 @@ class LiquidGlassSettingsFragment :
         }
     }
 
+    override fun onCreatePreferences(savedInstanceState: Bundle?, rootKey: String?) {
+        clampStoredRimWidthIfNeeded()
+        super.onCreatePreferences(savedInstanceState, rootKey)
+    }
+
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
+        // Clamp legacy stored rim width (e.g. 14dp -> 6dp) before inflating SeekBar preferences
+        // so Material Slider never sees a persisted value outside 1..6dp.
+        clampStoredRimWidthIfNeeded()
         addPreferencesFromResource(R.xml.studio_settings_liquid_glass)
 
         blurDisabledBanner = findPreference(KEY_BLUR_BANNER)
-        blurDisabledBanner?.apply {
-            setAttentionLevel(BannerMessagePreference.AttentionLevel.MEDIUM)
-            setPositiveButtonText(R.string.liquid_glass_enable_blurs_action)
-            setPositiveButtonVisible(true)
-            setPositiveButtonOnClickListener {
-                Settings.Global.putInt(
-                    contentResolver,
-                    Settings.Global.DISABLE_WINDOW_BLURS,
-                    0,
-                )
-                refreshUiState()
-            }
-        }
+        blurDisabledBanner?.setAttentionLevel(BannerMessagePreference.AttentionLevel.MEDIUM)
 
         materialPref = findPreference(KEY_MATERIAL)
         materialPref?.onPreferenceChangeListener = this
@@ -86,6 +82,7 @@ class LiquidGlassSettingsFragment :
 
     override fun onResume() {
         super.onResume()
+        clampStoredRimWidthIfNeeded()
         val cr = contentResolver
         for (key in OBSERVED_SYSTEM_KEYS) {
             cr.registerContentObserver(
@@ -95,6 +92,18 @@ class LiquidGlassSettingsFragment :
                 UserHandle.USER_ALL,
             )
         }
+        cr.registerContentObserver(
+            Settings.Secure.getUriFor(Settings.Secure.EOS_BLACK_THEME),
+            false,
+            observer,
+            UserHandle.USER_ALL,
+        )
+        cr.registerContentObserver(
+            Settings.Secure.getUriFor(KEY_BERRY_BLACK_THEME),
+            false,
+            observer,
+            UserHandle.USER_ALL,
+        )
         cr.registerContentObserver(
             Settings.Global.getUriFor(Settings.Global.DISABLE_WINDOW_BLURS),
             false,
@@ -111,8 +120,12 @@ class LiquidGlassSettingsFragment :
     override fun onPreferenceChange(preference: Preference, newValue: Any?): Boolean {
         when (preference.key) {
             KEY_MATERIAL -> {
-                val id = (newValue as? String)?.toIntOrNull() ?: 0
+                val id = ((newValue as? String)?.toIntOrNull() ?: 0).coerceIn(0, 2)
+                if (id == 1 || id == 2) {
+                    clearPureBlackIfEnabled()
+                }
                 updateDependenciesForMaterial(id)
+                updateWarningBanner(materialId = id)
                 return true
             }
             KEY_SURFACES -> {
@@ -138,13 +151,123 @@ class LiquidGlassSettingsFragment :
 
     override fun getMetricsCategory(): Int = MetricsProto.MetricsEvent.EXPRESSIVE_STUDIO
 
-    private fun refreshUiState() {
+    private fun clampStoredRimWidthIfNeeded() {
+        val ctx = context ?: return
+        val cr = ctx.contentResolver
+        val stored = Settings.System.getIntForUser(
+            cr,
+            Settings.System.EOS_GLASS_RIM_WIDTH,
+            DEFAULT_RIM_WIDTH_DP,
+            UserHandle.USER_CURRENT,
+        )
+        if (stored > MAX_RIM_WIDTH_DP) {
+            Settings.System.putIntForUser(
+                cr,
+                Settings.System.EOS_GLASS_RIM_WIDTH,
+                MAX_RIM_WIDTH_DP,
+                UserHandle.USER_CURRENT,
+            )
+        } else if (stored < MIN_RIM_WIDTH_DP) {
+            Settings.System.putIntForUser(
+                cr,
+                Settings.System.EOS_GLASS_RIM_WIDTH,
+                MIN_RIM_WIDTH_DP,
+                UserHandle.USER_CURRENT,
+            )
+        }
+    }
+
+    private fun isPureBlackEnabled(): Boolean {
+        val cr = contentResolver
+        val eosBlack = Settings.Secure.getIntForUser(
+            cr,
+            Settings.Secure.EOS_BLACK_THEME,
+            0,
+            UserHandle.USER_CURRENT,
+        ) == 1
+        val berryBlack = Settings.Secure.getIntForUser(
+            cr,
+            KEY_BERRY_BLACK_THEME,
+            0,
+            UserHandle.USER_CURRENT,
+        ) == 1
+        return eosBlack || berryBlack
+    }
+
+    private fun clearPureBlackIfEnabled() {
+        val cr = contentResolver
+        val eosBlack = Settings.Secure.getIntForUser(
+            cr,
+            Settings.Secure.EOS_BLACK_THEME,
+            0,
+            UserHandle.USER_CURRENT,
+        )
+        val berryBlack = Settings.Secure.getIntForUser(
+            cr,
+            KEY_BERRY_BLACK_THEME,
+            0,
+            UserHandle.USER_CURRENT,
+        )
+        if (eosBlack == 1 || berryBlack == 1) {
+            Settings.Secure.putIntForUser(
+                cr,
+                Settings.Secure.EOS_BLACK_THEME,
+                0,
+                UserHandle.USER_CURRENT,
+            )
+            Settings.Secure.putIntForUser(
+                cr,
+                KEY_BERRY_BLACK_THEME,
+                0,
+                UserHandle.USER_CURRENT,
+            )
+        }
+    }
+
+    private fun updateWarningBanner(materialId: Int) {
+        val banner = blurDisabledBanner ?: return
         val disableBlurs = Settings.Global.getInt(
             contentResolver,
             Settings.Global.DISABLE_WINDOW_BLURS,
             0,
         ) != 0
-        blurDisabledBanner?.isVisible = disableBlurs
+        val pureBlackPaused = materialId != 0 && isPureBlackEnabled()
+
+        when {
+            disableBlurs -> {
+                banner.setTitle(R.string.liquid_glass_blur_disabled_title)
+                banner.setSummary(R.string.liquid_glass_blur_disabled_summary)
+                banner.setPositiveButtonText(R.string.liquid_glass_enable_blurs_action)
+                banner.setPositiveButtonVisible(true)
+                banner.setPositiveButtonOnClickListener {
+                    Settings.Global.putInt(
+                        contentResolver,
+                        Settings.Global.DISABLE_WINDOW_BLURS,
+                        0,
+                    )
+                    refreshUiState()
+                }
+                banner.isVisible = true
+            }
+            pureBlackPaused -> {
+                banner.setTitle(R.string.liquid_glass_pure_black_paused_title)
+                banner.setSummary(R.string.liquid_glass_pure_black_paused_summary)
+                banner.setPositiveButtonText(R.string.liquid_glass_disable_pure_black_action)
+                banner.setPositiveButtonVisible(true)
+                banner.setPositiveButtonOnClickListener {
+                    clearPureBlackIfEnabled()
+                    refreshUiState()
+                }
+                banner.isVisible = true
+            }
+            else -> {
+                banner.isVisible = false
+            }
+        }
+    }
+
+    private fun refreshUiState() {
+        clampStoredRimWidthIfNeeded()
 
         val materialId = Settings.System.getIntForUser(
             contentResolver,
@@ -159,13 +282,50 @@ class LiquidGlassSettingsFragment :
             }
         }
         updateDependenciesForMaterial(materialId)
+        updateWarningBanner(materialId)
 
-        syncSeekBar(blurStrengthPref, Settings.System.EOS_GLASS_BLUR_STRENGTH, 50, 0, 100)
-        syncSeekBar(refractionPref, Settings.System.EOS_GLASS_REFRACTION, 50, 0, 100)
-        syncSeekBar(rimLightPref, Settings.System.EOS_GLASS_RIM_LIGHT, 65, 0, 100)
-        syncSeekBar(rimWidthPref, Settings.System.EOS_GLASS_RIM_WIDTH, 14, 4, 32)
-        syncSeekBar(dispersionPref, Settings.System.EOS_GLASS_DISPERSION, 40, 0, 100)
-        syncSeekBar(tintPref, Settings.System.EOS_GLASS_TINT, 22, 0, 100)
+        syncSeekBar(
+            blurStrengthPref,
+            Settings.System.EOS_GLASS_BLUR_STRENGTH,
+            DEFAULT_BLUR_STRENGTH,
+            0,
+            100,
+        )
+        syncSeekBar(
+            refractionPref,
+            Settings.System.EOS_GLASS_REFRACTION,
+            DEFAULT_REFRACTION,
+            0,
+            100,
+        )
+        syncSeekBar(
+            rimLightPref,
+            Settings.System.EOS_GLASS_RIM_LIGHT,
+            DEFAULT_RIM_LIGHT,
+            0,
+            100,
+        )
+        syncSeekBar(
+            rimWidthPref,
+            Settings.System.EOS_GLASS_RIM_WIDTH,
+            DEFAULT_RIM_WIDTH_DP,
+            MIN_RIM_WIDTH_DP,
+            MAX_RIM_WIDTH_DP,
+        )
+        syncSeekBar(
+            dispersionPref,
+            Settings.System.EOS_GLASS_DISPERSION,
+            DEFAULT_DISPERSION,
+            0,
+            100,
+        )
+        syncSeekBar(
+            tintPref,
+            Settings.System.EOS_GLASS_TINT,
+            DEFAULT_TINT,
+            0,
+            100,
+        )
         syncSwitch(tiltPref, Settings.System.EOS_GLASS_TILT_ENABLED, true)
         syncSwitch(touchGlowPref, Settings.System.EOS_GLASS_TOUCH_GLOW, true)
 
@@ -283,6 +443,16 @@ class LiquidGlassSettingsFragment :
         private const val KEY_TILT_ENABLED = "eos_glass_tilt_enabled"
         private const val KEY_TOUCH_GLOW = "eos_glass_touch_glow"
         private const val KEY_SURFACES = "eos_glass_surfaces"
+        private const val KEY_BERRY_BLACK_THEME = "berry_black_theme"
+
+        private const val DEFAULT_BLUR_STRENGTH = 65
+        private const val DEFAULT_REFRACTION = 45
+        private const val DEFAULT_RIM_LIGHT = 55
+        private const val DEFAULT_RIM_WIDTH_DP = 2
+        private const val MIN_RIM_WIDTH_DP = 1
+        private const val MAX_RIM_WIDTH_DP = 6
+        private const val DEFAULT_DISPERSION = 25
+        private const val DEFAULT_TINT = 20
 
         private val OBSERVED_SYSTEM_KEYS = listOf(
             Settings.System.EOS_GLASS_MATERIAL,

@@ -31,7 +31,10 @@ timeout --kill-after=10 120 "$KOTLINC" \
     -d "$TMPD" \
     "$EVOLVER_ROOT/src/org/expressiveos/settings/preferences/QSTileIconShapes.kt" \
     "$EVOLVER_ROOT/src/org/expressiveos/settings/fragments/quicksettings/EosQsStudioSync.kt" \
-    "$SCRIPT_DIR/src/org/expressiveos/settings/fragments/quicksettings/EosQsStudioSyncInteropTest.kt"
+    "$EVOLVER_ROOT/src/org/expressiveos/settings/whatsnew/WhatsNewCatalog.kt" \
+    "$EVOLVER_ROOT/src/org/expressiveos/settings/whatsnew/WhatsNewStateController.kt" \
+    "$SCRIPT_DIR/src/org/expressiveos/settings/fragments/quicksettings/EosQsStudioSyncInteropTest.kt" \
+    "$SCRIPT_DIR/src/org/expressiveos/settings/whatsnew/WhatsNewStateControllerTest.kt"
 
 cd "$ROBO_DIR"
 timeout --kill-after=10 300 "$JAVA_BIN" \
@@ -57,4 +60,5 @@ timeout --kill-after=10 300 "$JAVA_BIN" \
     -Dnet.bytebuddy.experimental=true \
     -cp "$TMPD:$ROBO_JAR:$ANDROID_CURRENT" \
     org.junit.runner.JUnitCore \
-    org.expressiveos.settings.fragments.quicksettings.EosQsStudioSyncInteropTest
+    org.expressiveos.settings.fragments.quicksettings.EosQsStudioSyncInteropTest \
+    org.expressiveos.settings.whatsnew.WhatsNewStateControllerTest
