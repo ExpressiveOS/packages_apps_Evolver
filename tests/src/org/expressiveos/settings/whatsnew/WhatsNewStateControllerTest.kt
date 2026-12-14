@@ -505,4 +505,173 @@ class WhatsNewStateControllerTest {
         assertThat(store.getSecureString(Settings.Secure.EOS_WHATS_NEW_INSTALL_MODE))
             .isEqualTo("")
     }
+
+    private class CountingSettingsStore(
+        private val delegate: FakeSettingsStore = FakeSettingsStore(),
+    ) : WhatsNewStateController.SettingsStore by delegate {
+        var readCount: Int = 0
+        var writeCount: Int = 0
+
+        fun resetCounts() {
+            readCount = 0
+            writeCount = 0
+        }
+
+        override fun getSystemInt(key: String, defaultValue: Int): Int {
+            readCount++
+            return delegate.getSystemInt(key, defaultValue)
+        }
+
+        override fun putSystemInt(key: String, value: Int) {
+            writeCount++
+            delegate.putSystemInt(key, value)
+        }
+
+        override fun getSystemString(key: String): String? {
+            readCount++
+            return delegate.getSystemString(key)
+        }
+
+        override fun putSystemString(key: String, value: String?) {
+            writeCount++
+            delegate.putSystemString(key, value)
+        }
+
+        override fun getSecureInt(key: String, defaultValue: Int): Int {
+            readCount++
+            return delegate.getSecureInt(key, defaultValue)
+        }
+
+        override fun putSecureInt(key: String, value: Int) {
+            writeCount++
+            delegate.putSecureInt(key, value)
+        }
+
+        override fun getSecureString(key: String): String? {
+            readCount++
+            return delegate.getSecureString(key)
+        }
+
+        override fun putSecureString(key: String, value: String?) {
+            writeCount++
+            delegate.putSecureString(key, value)
+        }
+    }
+
+    @Test
+    fun freshLaunch_clearsAbandonedPureBlackSessionWhileRecreationPreservesIt() {
+        val settingsStore = FakeSettingsStore().apply {
+            putSecureInt(Settings.Secure.EOS_BLACK_THEME, 0)
+            putSecureInt("berry_black_theme", 0)
+            putSystemInt(Settings.System.EOS_GLASS_MATERIAL, WhatsNewStateController.GLASS_FROSTED)
+        }
+        val sessionStore = WhatsNewStateController.InMemoryPureBlackSessionStore(
+            WhatsNewStateController.PureBlackSessionSnapshot(
+                initialEosBlack = 1,
+                initialBerryBlack = 1,
+                autoClearedPureBlack = true,
+            )
+        )
+
+        // Fresh launch (savedInstanceState == null -> isFreshLaunch = true) discards stale session!
+        val freshController = WhatsNewStateController(
+            store = settingsStore,
+            sessionStore = sessionStore,
+            restoredSnapshot = null,
+            isFreshLaunch = true,
+        )
+        assertThat(freshController.pureBlackAutoCleared).isFalse()
+        assertThat(freshController.initialEosBlack).isEqualTo(0)
+        assertThat(freshController.initialBerryBlack).isEqualTo(0)
+        assertThat(freshController.snapshot.autoClearedPureBlack).isFalse()
+
+        freshController.selectGlassMaterial(WhatsNewStateController.GLASS_SOLID)
+        assertThat(settingsStore.getSecureInt(Settings.Secure.EOS_BLACK_THEME, -1)).isEqualTo(0)
+        assertThat(settingsStore.getSecureInt("berry_black_theme", -1)).isEqualTo(0)
+
+        // Now enable Pure Black, start a fresh tour, pick LIQUID, then recreate (isFreshLaunch = false).
+        settingsStore.putSecureInt(Settings.Secure.EOS_BLACK_THEME, 1)
+        val freshWithPureBlack = WhatsNewStateController(
+            store = settingsStore,
+            sessionStore = sessionStore,
+            restoredSnapshot = null,
+            isFreshLaunch = true,
+        )
+        freshWithPureBlack.selectGlassMaterial(WhatsNewStateController.GLASS_LIQUID)
+        assertThat(freshWithPureBlack.pureBlackAutoCleared).isTrue()
+        assertThat(settingsStore.getSecureInt(Settings.Secure.EOS_BLACK_THEME, -1)).isEqualTo(0)
+
+        val recreatedController = WhatsNewStateController(
+            store = settingsStore,
+            sessionStore = sessionStore,
+            restoredSnapshot = null,
+            isFreshLaunch = false,
+        )
+        assertThat(recreatedController.pureBlackAutoCleared).isTrue()
+        recreatedController.selectGlassMaterial(WhatsNewStateController.GLASS_SOLID)
+        assertThat(settingsStore.getSecureInt(Settings.Secure.EOS_BLACK_THEME, -1)).isEqualTo(1)
+    }
+
+    @Test
+    fun singleFieldSetters_performZeroSettingsReadsAfterInitialization() {
+        val countingStore = CountingSettingsStore()
+        val controller = WhatsNewStateController(countingStore)
+
+        countingStore.resetCounts()
+        controller.setGlassBlurStrength(78)
+        assertThat(countingStore.readCount).isEqualTo(0)
+        assertThat(countingStore.writeCount).isEqualTo(1)
+        assertThat(controller.snapshot.glassBlurStrength).isEqualTo(78)
+
+        countingStore.resetCounts()
+        controller.setGlassRimLight(64)
+        assertThat(countingStore.readCount).isEqualTo(0)
+        assertThat(countingStore.writeCount).isEqualTo(1)
+        assertThat(controller.snapshot.glassRimLight).isEqualTo(64)
+
+        countingStore.resetCounts()
+        controller.setPieEnabled(true)
+        controller.selectPieStyle(WhatsNewStateController.PIE_STYLE_NEON)
+        controller.selectPieEdges(WhatsNewStateController.PIE_EDGES_LEFT)
+        assertThat(countingStore.readCount).isEqualTo(0)
+        assertThat(countingStore.writeCount).isEqualTo(3)
+        assertThat(controller.snapshot.pieEnabled).isTrue()
+        assertThat(controller.snapshot.pieStyle).isEqualTo(WhatsNewStateController.PIE_STYLE_NEON)
+        assertThat(controller.snapshot.pieEdges).isEqualTo(WhatsNewStateController.PIE_EDGES_LEFT)
+    }
+
+    @Test
+    fun computeAnnularFilletParams_producesPositiveCornerRadiiAndClampsInnerTangentOrder() {
+        val standard = WhatsNewCatalog.computeAnnularFilletParams(
+            innerR = 56f,
+            outerR = 140f,
+            sweepDeg = 29.6f,
+            targetCornerPx = 27f,
+        )
+        assertThat(standard.useFillet).isTrue()
+        assertThat(standard.rOut).isGreaterThan(0f)
+        assertThat(standard.rIn).isGreaterThan(0f)
+        assertThat(standard.alphaOutDeg).isGreaterThan(0f)
+        assertThat(standard.alphaInDeg).isGreaterThan(0f)
+        assertThat(standard.tIn).isAtMost(standard.tOut)
+
+        val tightBand = WhatsNewCatalog.computeAnnularFilletParams(
+            innerR = 44f,
+            outerR = 50f,
+            sweepDeg = 14f,
+            targetCornerPx = 80f,
+        )
+        assertThat(tightBand.useFillet).isTrue()
+        assertThat(tightBand.rOut).isGreaterThan(0f)
+        assertThat(tightBand.rIn).isAtLeast(0f)
+        assertThat(tightBand.tIn).isAtMost(tightBand.tOut)
+
+        val zeroCorner = WhatsNewCatalog.computeAnnularFilletParams(
+            innerR = 56f,
+            outerR = 140f,
+            sweepDeg = 29.6f,
+            targetCornerPx = 0f,
+        )
+        assertThat(zeroCorner.useFillet).isFalse()
+    }
 }

@@ -72,7 +72,9 @@ import androidx.compose.material3.TextButton
 import androidx.compose.material3.ToggleButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.DisposableEffect
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -94,6 +96,7 @@ import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.graphics.vector.PathParser
 import androidx.compose.ui.input.pointer.pointerInput
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
@@ -111,15 +114,12 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.android.settings.R
 import com.android.settingslib.spa.framework.theme.settingsCardBackground
 import kotlin.math.PI
-import kotlin.math.asin
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
-import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
-import kotlin.math.sqrt
 import org.expressiveos.settings.fragments.miscellaneous.expressiveButtonShapes
 import org.expressiveos.settings.fragments.themes.LiquidGlassPreviewView
 import org.expressiveos.settings.preferences.QSTileIconShapes
@@ -717,6 +717,25 @@ private fun GlassSetupCardContent(
     controller: WhatsNewStateController,
 ) {
     val view = LocalView.current
+    var previewViewRef by remember { mutableStateOf<LiquidGlassPreviewView?>(null) }
+    var isDraggingBlur by remember { mutableStateOf(false) }
+    var isDraggingRim by remember { mutableStateOf(false) }
+    var localBlur by remember { mutableFloatStateOf(uiState.glassBlurStrength.toFloat()) }
+    var localRimLight by remember { mutableFloatStateOf(uiState.glassRimLight.toFloat()) }
+
+    LaunchedEffect(uiState.glassBlurStrength, isDraggingBlur) {
+        if (!isDraggingBlur) {
+            localBlur = uiState.glassBlurStrength.toFloat()
+        }
+    }
+    LaunchedEffect(uiState.glassRimLight, isDraggingRim) {
+        if (!isDraggingRim) {
+            localRimLight = uiState.glassRimLight.toFloat()
+        }
+    }
+
+    val blurInt = localBlur.roundToInt().coerceIn(0, 100)
+    val rimInt = localRimLight.roundToInt().coerceIn(0, 100)
 
     Surface(
         shape = RoundedCornerShape(28.dp),
@@ -725,23 +744,18 @@ private fun GlassSetupCardContent(
             .fillMaxWidth()
             .height(196.dp),
     ) {
-        val materialKey = uiState.glassMaterial
-        val blurKey = uiState.glassBlurStrength
-        val rimKey = uiState.glassRimLight
-        val pureBlackKey = uiState.pureBlackActive
         AndroidView(
-            factory = { ctx -> LiquidGlassPreviewView(ctx) },
+            factory = { ctx ->
+                LiquidGlassPreviewView(ctx).also { previewViewRef = it }
+            },
             update = { preview ->
-                // Read state keys inside update so Compose triggers synchronous same-frame redraw.
-                @Suppress("UNUSED_EXPRESSION")
-                materialKey
-                @Suppress("UNUSED_EXPRESSION")
-                blurKey
-                @Suppress("UNUSED_EXPRESSION")
-                rimKey
-                @Suppress("UNUSED_EXPRESSION")
-                pureBlackKey
-                preview.refreshFromSettings()
+                previewViewRef = preview
+                preview.applyPreviewOverrides(
+                    overrideMaterial = uiState.glassMaterial,
+                    overrideBlurStrength = blurInt,
+                    overrideRimLight = rimInt,
+                    overridePureBlackActive = uiState.pureBlackActive,
+                )
             },
             modifier = Modifier.fillMaxSize(),
         )
@@ -840,15 +854,47 @@ private fun GlassSetupCardContent(
             ) {
                 LabeledPercentageSlider(
                     label = stringResource(R.string.eos_whats_new_glass_frost_depth),
-                    value = uiState.glassBlurStrength,
+                    valueFloat = localBlur,
+                    displayPercent = blurInt,
                     petal = Petal.Violet,
-                    onValueChange = { controller.setGlassBlurStrength(it) },
+                    onValueChange = { nextFloat ->
+                        val clamped = nextFloat.coerceIn(0f, 100f)
+                        isDraggingBlur = true
+                        localBlur = clamped
+                        previewViewRef?.applyPreviewOverrides(
+                            overrideMaterial = uiState.glassMaterial,
+                            overrideBlurStrength = clamped.roundToInt(),
+                            overrideRimLight = rimInt,
+                            overridePureBlackActive = uiState.pureBlackActive,
+                        )
+                    },
+                    onValueChangeFinished = {
+                        val finalVal = localBlur.roundToInt().coerceIn(0, 100)
+                        isDraggingBlur = false
+                        controller.setGlassBlurStrength(finalVal)
+                    },
                 )
                 LabeledPercentageSlider(
                     label = stringResource(R.string.eos_whats_new_glass_specular_rim),
-                    value = uiState.glassRimLight,
+                    valueFloat = localRimLight,
+                    displayPercent = rimInt,
                     petal = Petal.Violet,
-                    onValueChange = { controller.setGlassRimLight(it) },
+                    onValueChange = { nextFloat ->
+                        val clamped = nextFloat.coerceIn(0f, 100f)
+                        isDraggingRim = true
+                        localRimLight = clamped
+                        previewViewRef?.applyPreviewOverrides(
+                            overrideMaterial = uiState.glassMaterial,
+                            overrideBlurStrength = blurInt,
+                            overrideRimLight = clamped.roundToInt(),
+                            overridePureBlackActive = uiState.pureBlackActive,
+                        )
+                    },
+                    onValueChangeFinished = {
+                        val finalVal = localRimLight.roundToInt().coerceIn(0, 100)
+                        isDraggingRim = false
+                        controller.setGlassRimLight(finalVal)
+                    },
                 )
             }
         }
@@ -858,9 +904,11 @@ private fun GlassSetupCardContent(
 @Composable
 private fun LabeledPercentageSlider(
     label: String,
-    value: Int,
+    valueFloat: Float,
+    displayPercent: Int,
     petal: Petal,
-    onValueChange: (Int) -> Unit,
+    onValueChange: (Float) -> Unit,
+    onValueChangeFinished: () -> Unit,
 ) {
     Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
         Row(
@@ -879,15 +927,16 @@ private fun LabeledPercentageSlider(
                 contentColor = petal.ink,
             ) {
                 Text(
-                    text = "$value%",
+                    text = "$displayPercent%",
                     style = MaterialTheme.typography.labelMediumEmphasized,
                     modifier = Modifier.padding(horizontal = 10.dp, vertical = 3.dp),
                 )
             }
         }
         Slider(
-            value = value.toFloat(),
-            onValueChange = { onValueChange(it.roundToInt().coerceIn(0, 100)) },
+            value = valueFloat,
+            onValueChange = onValueChange,
+            onValueChangeFinished = onValueChangeFinished,
             valueRange = 0f..100f,
             modifier = Modifier.fillMaxWidth(),
         )
@@ -1639,8 +1688,14 @@ private fun InteractivePiePreviewCanvas(
     sliceLabels: List<String>,
 ) {
     val view = LocalView.current
+    val density = LocalDensity.current
     val scheme = MaterialTheme.colorScheme
     var selectedSlice by remember { mutableIntStateOf(1) }
+    val pathCache = remember { PiePreviewPathCache() }
+
+    val sidePivotInsetPx = with(density) { 24.dp.toPx() }
+    val bottomPivotInsetPx = with(density) { 18.dp.toPx() }
+    val targetFilletPx = with(density) { 9.dp.toPx() }
 
     val isFrosted = pieStyle == WhatsNewStateController.PIE_STYLE_FROSTED_GLASS
     val isNeon = pieStyle == WhatsNewStateController.PIE_STYLE_NEON
@@ -1709,10 +1764,6 @@ private fun InteractivePiePreviewCanvas(
             ),
     ) {
         val sliceCount = sliceLabels.size.coerceAtLeast(1)
-        // Semicircle orientation:
-        // Left edge -> center on left, sweeps -82..+82 deg (pointing right)
-        // Right edge -> center on right, sweeps 98..262 deg (pointing left)
-        // Both edges -> center at bottom, sweeps 188..352 deg (pointing up) + both edge bars
         val startAngleDeg = when (pieEdges) {
             WhatsNewStateController.PIE_EDGES_LEFT -> -82f
             WhatsNewStateController.PIE_EDGES_RIGHT -> 98f
@@ -1721,29 +1772,31 @@ private fun InteractivePiePreviewCanvas(
         val totalSweepDeg = 164f
 
         fun resolveSliceAt(touchOffset: Offset, canvasW: Float, canvasH: Float): Int? {
-            val center = when (pieEdges) {
-                WhatsNewStateController.PIE_EDGES_LEFT -> Offset(24f, canvasH * 0.54f)
-                WhatsNewStateController.PIE_EDGES_RIGHT -> Offset(canvasW - 24f, canvasH * 0.54f)
-                else -> Offset(canvasW * 0.5f, canvasH - 18f)
-            }
+            val center = resolvePiePreviewPivot(
+                pieEdges = pieEdges,
+                canvasW = canvasW,
+                canvasH = canvasH,
+                sidePivotInsetPx = sidePivotInsetPx,
+                bottomPivotInsetPx = bottomPivotInsetPx,
+            )
             val dx = touchOffset.x - center.x
             val dy = touchOffset.y - center.y
             val dist = hypot(dx, dy)
-            val maxR = min(canvasW * 0.44f, canvasH * 0.74f)
-            if (dist < maxR * 0.18f || dist > maxR * 1.25f) return null
+            val outerR = min(canvasW * 0.42f, canvasH * 0.70f)
+            val innerR = outerR * 0.40f
+            if (dist < innerR || dist > outerR) return null
             var deg = (atan2(dy, dx) * 180f / PI.toFloat())
             while (deg < startAngleDeg - 18f) deg += 360f
             while (deg > startAngleDeg + 342f) deg -= 360f
             val rel = deg - startAngleDeg
             if (rel < -15f || rel > totalSweepDeg + 15f) return null
-            val idx = ((rel / totalSweepDeg) * sliceCount).toInt().coerceIn(0, sliceCount - 1)
-            return idx
+            return ((rel / totalSweepDeg) * sliceCount).toInt().coerceIn(0, sliceCount - 1)
         }
 
         Canvas(
             modifier = Modifier
                 .fillMaxSize()
-                .pointerInput(pieEdges, sliceCount) {
+                .pointerInput(pieEdges, sliceCount, sidePivotInsetPx, bottomPivotInsetPx) {
                     detectTapGestures { offset ->
                         val hit = resolveSliceAt(
                             offset,
@@ -1756,7 +1809,7 @@ private fun InteractivePiePreviewCanvas(
                         }
                     }
                 }
-                .pointerInput(pieEdges, sliceCount) {
+                .pointerInput(pieEdges, sliceCount, sidePivotInsetPx, bottomPivotInsetPx) {
                     detectDragGestures { change, _ ->
                         change.consume()
                         val hit = resolveSliceAt(
@@ -1774,7 +1827,6 @@ private fun InteractivePiePreviewCanvas(
             val w = size.width
             val h = size.height
 
-            // Draw active trigger edge bars
             val showLeftBar = pieEdges == WhatsNewStateController.PIE_EDGES_LEFT ||
                 pieEdges == WhatsNewStateController.PIE_EDGES_BOTH
             val showRightBar = pieEdges == WhatsNewStateController.PIE_EDGES_RIGHT ||
@@ -1801,31 +1853,35 @@ private fun InteractivePiePreviewCanvas(
                 )
             }
 
-            val center = when (pieEdges) {
-                WhatsNewStateController.PIE_EDGES_LEFT -> Offset(24f, h * 0.54f)
-                WhatsNewStateController.PIE_EDGES_RIGHT -> Offset(w - 24f, h * 0.54f)
-                else -> Offset(w * 0.5f, h - 18f)
-            }
-            val outerR = min(w * 0.42f, h * 0.70f)
-            val innerR = outerR * 0.40f
-            val gapDeg = 3.2f
-            val stepDeg = totalSweepDeg / sliceCount
+            pathCache.ensureBuilt(
+                width = w,
+                height = h,
+                pieEdges = pieEdges,
+                sliceCount = sliceCount,
+                startAngleDeg = startAngleDeg,
+                totalSweepDeg = totalSweepDeg,
+                sidePivotInsetPx = sidePivotInsetPx,
+                bottomPivotInsetPx = bottomPivotInsetPx,
+                targetFilletPx = targetFilletPx,
+            )
+
+            val strokeWidthPx = if (isNeon) 2.dp.toPx() else 1.25.dp.toPx()
+            val activeDotRadius = 5.5.dp.toPx()
+            val inactiveDotRadius = 4.dp.toPx()
 
             for (i in 0 until sliceCount) {
                 val isSelected = i == selectedSlice
-                val segStart = startAngleDeg + i * stepDeg + gapDeg * 0.5f
-                val segSweep = (stepDeg - gapDeg).coerceAtLeast(4f)
-                val segOuter = if (isSelected) outerR * 1.07f else outerR
+                val slicePath = if (isSelected) {
+                    pathCache.selectedPaths[i]
+                } else {
+                    pathCache.unselectedPaths[i]
+                }
+                val iconPos = if (isSelected) {
+                    pathCache.selectedIconCenters[i]
+                } else {
+                    pathCache.unselectedIconCenters[i]
+                }
 
-                val cornerRadiusPx = min(9.dp.toPx(), 0.36f * (segOuter - innerR))
-                val slicePath = buildAnnularSectorPath(
-                    center = center,
-                    innerRadius = innerR,
-                    outerRadius = segOuter,
-                    startAngleDeg = segStart,
-                    sweepAngleDeg = segSweep,
-                    cornerRadiusPx = cornerRadiusPx,
-                )
                 drawPath(
                     path = slicePath,
                     color = if (isSelected) sliceFillActive else sliceFillInactive,
@@ -1835,29 +1891,21 @@ private fun InteractivePiePreviewCanvas(
                     path = slicePath,
                     color = if (isNeon && isSelected) Color(0xFFFF6E9C) else sliceStrokeColor,
                     style = Stroke(
-                        width = if (isNeon) 2.dp.toPx() else 1.25.dp.toPx(),
+                        width = strokeWidthPx,
                         join = StrokeJoin.Round,
                     ),
                 )
-
-                val midRad = ((segStart + segSweep * 0.5f) * PI / 180.0)
-                val midR = (innerR + segOuter) * 0.5f
-                val iconPos = Offset(
-                    x = center.x + (cos(midRad) * midR).toFloat(),
-                    y = center.y + (sin(midRad) * midR).toFloat(),
-                )
                 drawCircle(
                     color = if (isSelected) dotActiveColor else dotInactiveColor,
-                    radius = if (isSelected) 5.5.dp.toPx() else 4.dp.toPx(),
+                    radius = if (isSelected) activeDotRadius else inactiveDotRadius,
                     center = iconPos,
                 )
             }
 
-            // Inner hub ring
             drawCircle(
                 color = sliceFillActive.copy(alpha = 0.35f),
-                radius = innerR * 0.62f,
-                center = center,
+                radius = pathCache.innerR * 0.62f,
+                center = pathCache.center,
             )
         }
 
@@ -1875,7 +1923,7 @@ private fun InteractivePiePreviewCanvas(
                 .padding(top = 12.dp),
         ) {
             Text(
-                text = "$activeLabel \u00b7 $touchHint",
+                text = "$activeLabel · $touchHint",
                 style = MaterialTheme.typography.labelMediumEmphasized,
                 modifier = Modifier.padding(horizontal = 14.dp, vertical = 6.dp),
             )
@@ -1883,31 +1931,164 @@ private fun InteractivePiePreviewCanvas(
     }
 }
 
+private fun resolvePiePreviewPivot(
+    pieEdges: Int,
+    canvasW: Float,
+    canvasH: Float,
+    sidePivotInsetPx: Float,
+    bottomPivotInsetPx: Float,
+): Offset = when (pieEdges) {
+    WhatsNewStateController.PIE_EDGES_LEFT -> Offset(sidePivotInsetPx, canvasH * 0.54f)
+    WhatsNewStateController.PIE_EDGES_RIGHT -> Offset(canvasW - sidePivotInsetPx, canvasH * 0.54f)
+    else -> Offset(canvasW * 0.5f, canvasH - bottomPivotInsetPx)
+}
+
 /**
- * Builds a 4-corner C¹-tangent circular-filleted annular sector [Path] matching SystemUI's
- * `ExpressivePieView.buildFilletedAnnularSectorPath` (~9dp corner fillets).
+ * Pre-allocated filleted slice path cache for [InteractivePiePreviewCanvas] so steady-state draws
+ * and slice-selection drags perform zero per-frame [Path] or [Rect] allocations.
  */
-private fun buildAnnularSectorPath(
+private class PiePreviewPathCache {
+    private var cachedWidth: Float = -1f
+    private var cachedHeight: Float = -1f
+    private var cachedPieEdges: Int = -1
+    private var cachedSliceCount: Int = -1
+    private var cachedSideInsetPx: Float = -1f
+    private var cachedBottomInsetPx: Float = -1f
+    private var cachedTargetFilletPx: Float = -1f
+
+    var center: Offset = Offset.Zero
+        private set
+    var innerR: Float = 0f
+        private set
+    var outerR: Float = 0f
+        private set
+
+    val unselectedPaths = ArrayList<Path>()
+    val selectedPaths = ArrayList<Path>()
+    val unselectedIconCenters = ArrayList<Offset>()
+    val selectedIconCenters = ArrayList<Offset>()
+
+    fun ensureBuilt(
+        width: Float,
+        height: Float,
+        pieEdges: Int,
+        sliceCount: Int,
+        startAngleDeg: Float,
+        totalSweepDeg: Float,
+        sidePivotInsetPx: Float,
+        bottomPivotInsetPx: Float,
+        targetFilletPx: Float,
+    ) {
+        if (
+            width == cachedWidth &&
+            height == cachedHeight &&
+            pieEdges == cachedPieEdges &&
+            sliceCount == cachedSliceCount &&
+            sidePivotInsetPx == cachedSideInsetPx &&
+            bottomPivotInsetPx == cachedBottomInsetPx &&
+            targetFilletPx == cachedTargetFilletPx
+        ) {
+            return
+        }
+        cachedWidth = width
+        cachedHeight = height
+        cachedPieEdges = pieEdges
+        cachedSliceCount = sliceCount
+        cachedSideInsetPx = sidePivotInsetPx
+        cachedBottomInsetPx = bottomPivotInsetPx
+        cachedTargetFilletPx = targetFilletPx
+
+        center = resolvePiePreviewPivot(
+            pieEdges = pieEdges,
+            canvasW = width,
+            canvasH = height,
+            sidePivotInsetPx = sidePivotInsetPx,
+            bottomPivotInsetPx = bottomPivotInsetPx,
+        )
+        outerR = min(width * 0.42f, height * 0.70f)
+        innerR = outerR * 0.40f
+
+        while (unselectedPaths.size < sliceCount) {
+            unselectedPaths.add(Path())
+            selectedPaths.add(Path())
+        }
+        unselectedIconCenters.clear()
+        selectedIconCenters.clear()
+
+        val gapDeg = 3.2f
+        val stepDeg = totalSweepDeg / sliceCount
+        for (i in 0 until sliceCount) {
+            val segStart = startAngleDeg + i * stepDeg + gapDeg * 0.5f
+            val segSweep = (stepDeg - gapDeg).coerceAtLeast(4f)
+            val selOuter = outerR * 1.07f
+
+            populateFilletedAnnularSectorPath(
+                out = unselectedPaths[i],
+                center = center,
+                innerRadius = innerR,
+                outerRadius = outerR,
+                startAngleDeg = segStart,
+                sweepAngleDeg = segSweep,
+                cornerRadiusPx = min(targetFilletPx, 0.36f * (outerR - innerR)),
+            )
+            populateFilletedAnnularSectorPath(
+                out = selectedPaths[i],
+                center = center,
+                innerRadius = innerR,
+                outerRadius = selOuter,
+                startAngleDeg = segStart,
+                sweepAngleDeg = segSweep,
+                cornerRadiusPx = min(targetFilletPx, 0.36f * (selOuter - innerR)),
+            )
+
+            val midRad = ((segStart + segSweep * 0.5f) * PI / 180.0)
+            val cosMid = cos(midRad).toFloat()
+            val sinMid = sin(midRad).toFloat()
+            val unselMidR = (innerR + outerR) * 0.5f
+            val selMidR = (innerR + selOuter) * 0.5f
+            unselectedIconCenters.add(
+                Offset(center.x + cosMid * unselMidR, center.y + sinMid * unselMidR)
+            )
+            selectedIconCenters.add(
+                Offset(center.x + cosMid * selMidR, center.y + sinMid * selMidR)
+            )
+        }
+    }
+}
+
+/**
+ * Populates [out] with a 4-corner C¹-tangent circular-filleted annular sector using
+ * [WhatsNewCatalog.computeAnnularFilletParams], matching SystemUI's `ExpressivePieView`.
+ */
+private fun populateFilletedAnnularSectorPath(
+    out: Path,
     center: Offset,
     innerRadius: Float,
     outerRadius: Float,
     startAngleDeg: Float,
     sweepAngleDeg: Float,
     cornerRadiusPx: Float,
-): Path {
-    val out = Path()
+) {
+    out.reset()
     val radialDepth = outerRadius - innerRadius
     if (radialDepth <= 1e-3f || outerRadius <= 1e-3f || sweepAngleDeg <= 1e-3f) {
-        return out
+        return
     }
     val cx = center.x
     val cy = center.y
-    val safeInnerR = innerRadius.coerceAtLeast(0f)
     val endDeg = startAngleDeg + sweepAngleDeg
     val startRad = Math.toRadians(startAngleDeg.toDouble())
     val endRad = Math.toRadians(endDeg.toDouble())
 
-    if (cornerRadiusPx <= 1e-3f || safeInnerR <= 1e-3f || sweepAngleDeg >= 359.9f) {
+    val params = WhatsNewCatalog.computeAnnularFilletParams(
+        innerR = innerRadius,
+        outerR = outerRadius,
+        sweepDeg = sweepAngleDeg,
+        targetCornerPx = cornerRadiusPx,
+    )
+    val safeInnerR = params.safeInnerR
+
+    if (!params.useFillet) {
         out.moveTo(
             cx + (safeInnerR * cos(startRad)).toFloat(),
             cy + (safeInnerR * sin(startRad)).toFloat(),
@@ -1935,39 +2116,19 @@ private fun buildAnnularSectorPath(
             )
         }
         out.close()
-        return out
+        return
     }
 
-    val sweepRad = Math.toRadians(sweepAngleDeg.toDouble())
-    val s = sin(min(sweepRad * 0.42, PI / 3.0)).toFloat()
-    val maxRadialFillet = 0.42f * radialDepth
-
-    val rOut = minOf(cornerRadiusPx, maxRadialFillet, outerRadius * s / (1f + s)).coerceAtLeast(0f)
-    val dOut = outerRadius - rOut
-    val alphaOutRad = if (rOut > 1e-4f && dOut > 1e-4f) {
-        asin((rOut / dOut).coerceIn(0f, 0.9999f).toDouble())
-    } else {
-        0.0
-    }
-    val alphaOutDeg = Math.toDegrees(alphaOutRad).toFloat()
-    val tOut = sqrt(max(0f, dOut * dOut - rOut * rOut))
-
-    val maxRInForOrder =
-        max(0f, (tOut * tOut - safeInnerR * safeInnerR) / max(1e-3f, 2f * safeInnerR))
-    val rIn = minOf(
-        cornerRadiusPx,
-        maxRadialFillet,
-        safeInnerR * s / max(1e-3f, 1f - s),
-        maxRInForOrder,
-    ).coerceAtLeast(0f)
-    val dIn = safeInnerR + rIn
-    val alphaInRad = if (rIn > 1e-4f && dIn > 1e-4f) {
-        asin((rIn / dIn).coerceIn(0f, 0.9999f).toDouble())
-    } else {
-        0.0
-    }
-    val alphaInDeg = Math.toDegrees(alphaInRad).toFloat()
-    val tIn = sqrt(max(0f, dIn * dIn - rIn * rIn))
+    val rOut = params.rOut
+    val dOut = params.dOut
+    val alphaOutRad = params.alphaOutRad
+    val alphaOutDeg = params.alphaOutDeg
+    val tOut = params.tOut
+    val rIn = params.rIn
+    val dIn = params.dIn
+    val alphaInRad = params.alphaInRad
+    val alphaInDeg = params.alphaInDeg
+    val tIn = params.tIn
 
     out.moveTo(
         cx + (tOut * cos(startRad)).toFloat(),
@@ -2048,7 +2209,6 @@ private fun buildAnnularSectorPath(
     }
 
     out.close()
-    return out
 }
 
 @Composable

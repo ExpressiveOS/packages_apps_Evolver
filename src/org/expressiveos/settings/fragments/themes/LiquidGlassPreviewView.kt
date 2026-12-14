@@ -338,6 +338,42 @@ class LiquidGlassPreviewView @JvmOverloads constructor(
         reloadFromSettings()
     }
 
+    /**
+     * Updates active material, blur strength, and rim light in memory without performing any
+     * [Settings] binder reads, invalidating only when an effective visual input changed.
+     */
+    @JvmOverloads
+    fun applyPreviewOverrides(
+        overrideMaterial: Int,
+        overrideBlurStrength: Int,
+        overrideRimLight: Int,
+        overridePureBlackActive: Boolean? = null,
+    ) {
+        val clampedMaterial = overrideMaterial.coerceIn(0, 2)
+        val clampedBlur = overrideBlurStrength.coerceIn(0, 100)
+        val clampedRim = overrideRimLight.coerceIn(0, 100)
+        val nightMode = (resources.configuration.uiMode and Configuration.UI_MODE_NIGHT_MASK) ==
+            Configuration.UI_MODE_NIGHT_YES
+        val nextPureBlackDark = if (overridePureBlackActive != null) {
+            nightMode && overridePureBlackActive
+        } else {
+            pureBlackDark
+        }
+        if (
+            material == clampedMaterial &&
+            blurStrength == clampedBlur &&
+            rimLight == clampedRim &&
+            pureBlackDark == nextPureBlackDark
+        ) {
+            return
+        }
+        material = clampedMaterial
+        blurStrength = clampedBlur
+        rimLight = clampedRim
+        pureBlackDark = nextPureBlackDark
+        applyPreviewEffect()
+    }
+
     override fun onAttachedToWindow() {
         super.onAttachedToWindow()
         val cr = context.contentResolver

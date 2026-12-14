@@ -24,6 +24,7 @@ class WhatsNewStateController @JvmOverloads constructor(
     private val store: SettingsStore,
     private val sessionStore: PureBlackSessionStore = InMemoryPureBlackSessionStore(),
     restoredSnapshot: PureBlackSessionSnapshot? = null,
+    isFreshLaunch: Boolean = false,
 ) {
 
     data class PureBlackSessionSnapshot(
@@ -337,21 +338,28 @@ class WhatsNewStateController @JvmOverloads constructor(
             contentResolver: ContentResolver,
             sessionStore: PureBlackSessionStore = InMemoryPureBlackSessionStore(),
             restoredSnapshot: PureBlackSessionSnapshot? = null,
+            isFreshLaunch: Boolean = false,
         ): WhatsNewStateController = WhatsNewStateController(
             store = ContentResolverSettingsStore(contentResolver),
             sessionStore = sessionStore,
             restoredSnapshot = restoredSnapshot,
+            isFreshLaunch = isFreshLaunch,
         )
 
         private fun resolveOrCreateSession(
             store: SettingsStore,
             sessionStore: PureBlackSessionStore,
             restoredSnapshot: PureBlackSessionSnapshot?,
+            isFreshLaunch: Boolean,
         ): PureBlackSessionSnapshot {
-            val persisted = sessionStore.read() ?: restoredSnapshot
-            if (persisted != null) {
-                sessionStore.write(persisted)
-                return persisted
+            if (isFreshLaunch) {
+                sessionStore.clear()
+            } else {
+                val persisted = sessionStore.read() ?: restoredSnapshot
+                if (persisted != null) {
+                    sessionStore.write(persisted)
+                    return persisted
+                }
             }
             val fresh = PureBlackSessionSnapshot(
                 initialEosBlack = store.getSecureInt(Settings.Secure.EOS_BLACK_THEME, 0),
@@ -428,10 +436,13 @@ class WhatsNewStateController @JvmOverloads constructor(
     }
 
     private val initialSession: PureBlackSessionSnapshot =
-        resolveOrCreateSession(store, sessionStore, restoredSnapshot)
+        resolveOrCreateSession(store, sessionStore, restoredSnapshot, isFreshLaunch)
 
-    val initialEosBlack: Int = initialSession.initialEosBlack
-    val initialBerryBlack: Int = initialSession.initialBerryBlack
+    var initialEosBlack: Int = initialSession.initialEosBlack
+        private set
+
+    var initialBerryBlack: Int = initialSession.initialBerryBlack
+        private set
 
     var autoClearedPureBlack: Boolean = initialSession.autoClearedPureBlack
         private set
@@ -460,7 +471,7 @@ class WhatsNewStateController @JvmOverloads constructor(
     }
 
     fun reload() {
-        publishSnapshot()
+        publishUpdatedSnapshot(readSnapshot())
     }
 
     /** Clears persisted Pure Black session snapshot on explicit tour exit or completion. */
@@ -468,63 +479,86 @@ class WhatsNewStateController @JvmOverloads constructor(
         sessionStore.clear()
     }
 
+    /** Re-initializes Pure Black baseline from current live settings on a fresh Studio replay. */
+    fun resetForFreshReplay() {
+        val fresh = resolveOrCreateSession(
+            store = store,
+            sessionStore = sessionStore,
+            restoredSnapshot = null,
+            isFreshLaunch = true,
+        )
+        initialEosBlack = fresh.initialEosBlack
+        initialBerryBlack = fresh.initialBerryBlack
+        autoClearedPureBlack = fresh.autoClearedPureBlack
+        publishUpdatedSnapshot(readSnapshot())
+    }
+
     fun selectGlassMaterial(materialId: Int) {
         val clamped = materialId.coerceIn(GLASS_SOLID, GLASS_LIQUID)
         store.putSystemInt(Settings.System.EOS_GLASS_MATERIAL, clamped)
         val eosBlack = store.getSecureInt(Settings.Secure.EOS_BLACK_THEME, 0)
         val berryBlack = store.getSecureInt(KEY_BERRY_BLACK_THEME, 0)
-        if (clamped in GLASS_FROSTED..GLASS_LIQUID && (eosBlack == 1 || berryBlack == 1)) {
+        var nextPureBlackActive = eosBlack == 1 || berryBlack == 1
+        if (clamped in GLASS_FROSTED..GLASS_LIQUID && nextPureBlackActive) {
             store.putSecureInt(Settings.Secure.EOS_BLACK_THEME, 0)
             store.putSecureInt(KEY_BERRY_BLACK_THEME, 0)
             autoClearedPureBlack = true
+            nextPureBlackActive = false
             sessionStore.write(pureBlackSessionSnapshot)
         } else if (clamped == GLASS_SOLID && autoClearedPureBlack) {
             store.putSecureInt(Settings.Secure.EOS_BLACK_THEME, initialEosBlack)
             store.putSecureInt(KEY_BERRY_BLACK_THEME, initialBerryBlack)
             autoClearedPureBlack = false
+            nextPureBlackActive = initialEosBlack == 1 || initialBerryBlack == 1
             sessionStore.write(pureBlackSessionSnapshot)
         }
-        publishSnapshot()
+        publishUpdatedSnapshot(
+            snapshot.copy(
+                glassMaterial = clamped,
+                pureBlackActive = nextPureBlackActive,
+                autoClearedPureBlack = autoClearedPureBlack,
+            )
+        )
     }
 
     fun setGlassBlurStrength(strength: Int) {
         val clamped = strength.coerceIn(0, 100)
         store.putSystemInt(Settings.System.EOS_GLASS_BLUR_STRENGTH, clamped)
-        publishSnapshot()
+        publishUpdatedSnapshot(snapshot.copy(glassBlurStrength = clamped))
     }
 
     fun setGlassRimLight(rimLight: Int) {
         val clamped = rimLight.coerceIn(0, 100)
         store.putSystemInt(Settings.System.EOS_GLASS_RIM_LIGHT, clamped)
-        publishSnapshot()
+        publishUpdatedSnapshot(snapshot.copy(glassRimLight = clamped))
     }
 
     fun selectQsPreset(presetId: Int) {
         val clamped = presetId.coerceIn(0, 5)
         store.applyQsPreset(clamped)
-        publishSnapshot()
+        publishUpdatedSnapshot(snapshot.copy(qsPreset = clamped))
     }
 
     fun setQsVolumeSliderEnabled(enabled: Boolean) {
         store.setQsVolumeSliderEnabled(enabled)
-        publishSnapshot()
+        publishUpdatedSnapshot(snapshot.copy(qsVolumeSliderEnabled = enabled))
     }
 
     fun setPieEnabled(enabled: Boolean) {
         store.putSystemInt(Settings.System.EOS_PIE_ENABLED, if (enabled) 1 else 0)
-        publishSnapshot()
+        publishUpdatedSnapshot(snapshot.copy(pieEnabled = enabled))
     }
 
     fun selectPieStyle(styleId: Int) {
         val clamped = styleId.coerceIn(PIE_STYLE_CLASSIC, PIE_STYLE_NEON)
         store.putSystemInt(Settings.System.EOS_PIE_STYLE, clamped)
-        publishSnapshot()
+        publishUpdatedSnapshot(snapshot.copy(pieStyle = clamped))
     }
 
     fun selectPieEdges(edgesId: Int) {
         val clamped = edgesId.coerceIn(PIE_EDGES_LEFT, PIE_EDGES_BOTH)
         store.putSystemInt(Settings.System.EOS_PIE_EDGES, clamped)
-        publishSnapshot()
+        publishUpdatedSnapshot(snapshot.copy(pieEdges = clamped))
     }
 
     fun markTourCompleted(buildVersion: String) {
@@ -535,11 +569,12 @@ class WhatsNewStateController @JvmOverloads constructor(
         store.putSecureString(Settings.Secure.EOS_WHATS_NEW_SEEN_BUILD, buildVersion)
         store.putSecureString(Settings.Secure.EOS_WHATS_NEW_INSTALL_MODE, "")
         sessionStore.clear()
-        publishSnapshot()
+        for (listener in listeners) {
+            listener.onStateChanged(snapshot)
+        }
     }
 
-    private fun publishSnapshot() {
-        val next = readSnapshot()
+    private fun publishUpdatedSnapshot(next: Snapshot) {
         snapshot = next
         for (listener in listeners) {
             listener.onStateChanged(next)

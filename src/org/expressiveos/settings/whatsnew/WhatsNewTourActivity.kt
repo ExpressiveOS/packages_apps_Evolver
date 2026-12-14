@@ -85,6 +85,7 @@ class WhatsNewTourActivity : ComponentActivity() {
             contentResolver = contentResolver,
             sessionStore = sessionStore,
             restoredSnapshot = restoredBundleSnapshot,
+            isFreshLaunch = savedInstanceState == null,
         )
         applyIntentParams(intent)
 
@@ -180,7 +181,11 @@ class WhatsNewTourActivity : ComponentActivity() {
             stepIndexState = stepIndexState.coerceIn(0, maxIdx)
         }
         if (::stateController.isInitialized) {
-            stateController.reload()
+            if (tourModeState == WhatsNewCatalog.MODE_REPLAY) {
+                stateController.resetForFreshReplay()
+            } else {
+                stateController.reload()
+            }
         }
     }
 
