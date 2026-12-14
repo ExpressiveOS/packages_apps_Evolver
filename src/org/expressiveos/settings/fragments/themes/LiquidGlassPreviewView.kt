@@ -153,13 +153,15 @@ class LiquidGlassPreviewView @JvmOverloads constructor(
                 }
 
                 float safeDensity = max(1.0, uDensity);
-                float hairline = exp(-depth / max(1.0, 1.15 * safeDensity));
+                float rimWin = 1.0 - smoothstep(0.55 * rimW, rimW, depth);
+                rimWin *= rimWin;
+                float hairline = exp(-depth / max(1.0, 1.15 * safeDensity)) * rimWin;
                 float nDotL = dot(normal, uLightDir);
                 float primaryFresnel = pow(max(0.0, nDotL), 1.55);
                 float grazingBounce = pow(max(0.0, -nDotL), 2.35) * 0.18;
                 float specularGlint = pow(max(0.0, nDotL), 6.0) * (0.30 + 0.45 * uRefraction);
 
-                float microEdge = exp(-depth / max(1.0, rimW * 0.55));
+                float microEdge = exp(-depth / max(1.0, rimW * 0.55)) * rimWin;
                 float rimEnergy = (
                     (0.22 + 0.78 * (primaryFresnel + grazingBounce)) * hairline
                         + specularGlint * hairline
@@ -167,8 +169,8 @@ class LiquidGlassPreviewView @JvmOverloads constructor(
                 ) * uRimLight;
 
                 float dispShift = 0.85 * safeDensity * uDispersion;
-                float edgeR = exp(-max(0.0, depth - dispShift * 0.5) / max(1.0, rimW * 0.55));
-                float edgeB = exp(-(depth + dispShift * 0.5) / max(1.0, rimW * 0.55));
+                float edgeR = exp(-max(0.0, depth - dispShift * 0.5) / max(1.0, rimW * 0.55)) * rimWin;
+                float edgeB = exp(-(depth + dispShift * 0.5) / max(1.0, rimW * 0.55)) * rimWin;
                 float dispMix = microEdge * uDispersion * (0.30 + 0.70 * (primaryFresnel + grazingBounce));
                 float3 dispTint = float3(
                     mix(1.0, 1.0 + 0.24 * (edgeR - microEdge + 0.06), dispMix),

@@ -81,6 +81,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -97,6 +98,9 @@ import androidx.compose.ui.platform.LocalView
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.semantics.stateDescription
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextOverflow
@@ -107,12 +111,15 @@ import androidx.compose.ui.viewinterop.AndroidView
 import com.android.settings.R
 import com.android.settingslib.spa.framework.theme.settingsCardBackground
 import kotlin.math.PI
+import kotlin.math.asin
 import kotlin.math.atan2
 import kotlin.math.cos
 import kotlin.math.hypot
+import kotlin.math.max
 import kotlin.math.min
 import kotlin.math.roundToInt
 import kotlin.math.sin
+import kotlin.math.sqrt
 import org.expressiveos.settings.fragments.miscellaneous.expressiveButtonShapes
 import org.expressiveos.settings.fragments.themes.LiquidGlassPreviewView
 import org.expressiveos.settings.preferences.QSTileIconShapes
@@ -168,8 +175,6 @@ fun WhatsNewTourScreen(
         bottomBar = {
             SetupWizardBottomBar(
                 stage = stage,
-                stepIndex = safeStepIndex,
-                totalSteps = steps.size,
                 onSkip = {
                     view.performHapticFeedback(HapticFeedbackConstants.CLOCK_TICK)
                     controller.markTourCompleted(buildVersion)
@@ -270,8 +275,6 @@ fun WhatsNewTourScreen(
 @Composable
 private fun SetupWizardBottomBar(
     stage: Int,
-    stepIndex: Int,
-    totalSteps: Int,
     onSkip: () -> Unit,
     onContinueFromIntro: () -> Unit,
     onBack: () -> Unit,
@@ -343,13 +346,8 @@ private fun SetupWizardBottomBar(
                             contentPadding = PaddingValues(horizontal = 28.dp, vertical = 14.dp),
                             modifier = Modifier.heightIn(min = 52.dp),
                         ) {
-                            val labelRes = if (stepIndex < totalSteps - 1) {
-                                R.string.eos_whats_new_action_next
-                            } else {
-                                R.string.eos_whats_new_action_next
-                            }
                             Text(
-                                text = stringResource(labelRes),
+                                text = stringResource(R.string.eos_whats_new_action_next),
                                 style = MaterialTheme.typography.labelLargeEmphasized,
                             )
                         }
@@ -982,7 +980,7 @@ private fun QsLookSetupCardContent(
         showVolumeSlider = uiState.qsVolumeSliderEnabled,
     )
 
-    // 1-tap preset FilterChip grid (3 rows x 2 columns — zero Lazy* / SubcomposeLayout)
+    // 1-tap preset FilterChip grid (2 rows x 3 columns — zero Lazy* / SubcomposeLayout)
     Column(
         verticalArrangement = Arrangement.spacedBy(8.dp),
         modifier = Modifier.fillMaxWidth(),
@@ -1646,7 +1644,9 @@ private fun InteractivePiePreviewCanvas(
 
     val isFrosted = pieStyle == WhatsNewStateController.PIE_STYLE_FROSTED_GLASS
     val isNeon = pieStyle == WhatsNewStateController.PIE_STYLE_NEON
+    val pieTitle = stringResource(R.string.eos_whats_new_pie_title)
     val touchHint = stringResource(R.string.eos_whats_new_pie_touch_hint)
+    val activeLabel = sliceLabels.getOrElse(selectedSlice) { "" }
 
     val backdropBrush = when {
         isFrosted -> Brush.linearGradient(
@@ -1695,6 +1695,10 @@ private fun InteractivePiePreviewCanvas(
         modifier = Modifier
             .fillMaxWidth()
             .height(210.dp)
+            .semantics {
+                contentDescription = "$pieTitle. $touchHint"
+                stateDescription = activeLabel
+            }
             .clip(RoundedCornerShape(28.dp))
             .background(backdropBrush)
             .border(
@@ -1813,12 +1817,14 @@ private fun InteractivePiePreviewCanvas(
                 val segSweep = (stepDeg - gapDeg).coerceAtLeast(4f)
                 val segOuter = if (isSelected) outerR * 1.07f else outerR
 
+                val cornerRadiusPx = min(9.dp.toPx(), 0.36f * (segOuter - innerR))
                 val slicePath = buildAnnularSectorPath(
                     center = center,
                     innerRadius = innerR,
                     outerRadius = segOuter,
                     startAngleDeg = segStart,
                     sweepAngleDeg = segSweep,
+                    cornerRadiusPx = cornerRadiusPx,
                 )
                 drawPath(
                     path = slicePath,
@@ -1856,7 +1862,6 @@ private fun InteractivePiePreviewCanvas(
         }
 
         // Top floating status pill showing active slice label + hint
-        val activeLabel = sliceLabels.getOrElse(selectedSlice) { "" }
         Surface(
             shape = CircleShape,
             color = if (isFrosted || isNeon) {
@@ -1878,36 +1883,172 @@ private fun InteractivePiePreviewCanvas(
     }
 }
 
+/**
+ * Builds a 4-corner C¹-tangent circular-filleted annular sector [Path] matching SystemUI's
+ * `ExpressivePieView.buildFilletedAnnularSectorPath` (~9dp corner fillets).
+ */
 private fun buildAnnularSectorPath(
     center: Offset,
     innerRadius: Float,
     outerRadius: Float,
     startAngleDeg: Float,
     sweepAngleDeg: Float,
+    cornerRadiusPx: Float,
 ): Path {
-    val outerRect = androidx.compose.ui.geometry.Rect(
-        offset = Offset(center.x - outerRadius, center.y - outerRadius),
-        size = Size(outerRadius * 2f, outerRadius * 2f),
-    )
-    val innerRect = androidx.compose.ui.geometry.Rect(
-        offset = Offset(center.x - innerRadius, center.y - innerRadius),
-        size = Size(innerRadius * 2f, innerRadius * 2f),
-    )
-    return Path().apply {
-        arcTo(
-            rect = outerRect,
+    val out = Path()
+    val radialDepth = outerRadius - innerRadius
+    if (radialDepth <= 1e-3f || outerRadius <= 1e-3f || sweepAngleDeg <= 1e-3f) {
+        return out
+    }
+    val cx = center.x
+    val cy = center.y
+    val safeInnerR = innerRadius.coerceAtLeast(0f)
+    val endDeg = startAngleDeg + sweepAngleDeg
+    val startRad = Math.toRadians(startAngleDeg.toDouble())
+    val endRad = Math.toRadians(endDeg.toDouble())
+
+    if (cornerRadiusPx <= 1e-3f || safeInnerR <= 1e-3f || sweepAngleDeg >= 359.9f) {
+        out.moveTo(
+            cx + (safeInnerR * cos(startRad)).toFloat(),
+            cy + (safeInnerR * sin(startRad)).toFloat(),
+        )
+        out.lineTo(
+            cx + (outerRadius * cos(startRad)).toFloat(),
+            cy + (outerRadius * sin(startRad)).toFloat(),
+        )
+        out.arcTo(
+            rect = Rect(cx - outerRadius, cy - outerRadius, cx + outerRadius, cy + outerRadius),
             startAngleDegrees = startAngleDeg,
             sweepAngleDegrees = sweepAngleDeg,
-            forceMoveTo = true,
-        )
-        arcTo(
-            rect = innerRect,
-            startAngleDegrees = startAngleDeg + sweepAngleDeg,
-            sweepAngleDegrees = -sweepAngleDeg,
             forceMoveTo = false,
         )
-        close()
+        out.lineTo(
+            cx + (safeInnerR * cos(endRad)).toFloat(),
+            cy + (safeInnerR * sin(endRad)).toFloat(),
+        )
+        if (safeInnerR > 1e-3f) {
+            out.arcTo(
+                rect = Rect(cx - safeInnerR, cy - safeInnerR, cx + safeInnerR, cy + safeInnerR),
+                startAngleDegrees = endDeg,
+                sweepAngleDegrees = -sweepAngleDeg,
+                forceMoveTo = false,
+            )
+        }
+        out.close()
+        return out
     }
+
+    val sweepRad = Math.toRadians(sweepAngleDeg.toDouble())
+    val s = sin(min(sweepRad * 0.42, PI / 3.0)).toFloat()
+    val maxRadialFillet = 0.42f * radialDepth
+
+    val rOut = minOf(cornerRadiusPx, maxRadialFillet, outerRadius * s / (1f + s)).coerceAtLeast(0f)
+    val dOut = outerRadius - rOut
+    val alphaOutRad = if (rOut > 1e-4f && dOut > 1e-4f) {
+        asin((rOut / dOut).coerceIn(0f, 0.9999f).toDouble())
+    } else {
+        0.0
+    }
+    val alphaOutDeg = Math.toDegrees(alphaOutRad).toFloat()
+    val tOut = sqrt(max(0f, dOut * dOut - rOut * rOut))
+
+    val maxRInForOrder =
+        max(0f, (tOut * tOut - safeInnerR * safeInnerR) / max(1e-3f, 2f * safeInnerR))
+    val rIn = minOf(
+        cornerRadiusPx,
+        maxRadialFillet,
+        safeInnerR * s / max(1e-3f, 1f - s),
+        maxRInForOrder,
+    ).coerceAtLeast(0f)
+    val dIn = safeInnerR + rIn
+    val alphaInRad = if (rIn > 1e-4f && dIn > 1e-4f) {
+        asin((rIn / dIn).coerceIn(0f, 0.9999f).toDouble())
+    } else {
+        0.0
+    }
+    val alphaInDeg = Math.toDegrees(alphaInRad).toFloat()
+    val tIn = sqrt(max(0f, dIn * dIn - rIn * rIn))
+
+    out.moveTo(
+        cx + (tOut * cos(startRad)).toFloat(),
+        cy + (tOut * sin(startRad)).toFloat(),
+    )
+
+    if (rOut > 1e-4f) {
+        val cOsAngle = startRad + alphaOutRad
+        val cOsX = cx + (dOut * cos(cOsAngle)).toFloat()
+        val cOsY = cy + (dOut * sin(cOsAngle)).toFloat()
+        out.arcTo(
+            rect = Rect(cOsX - rOut, cOsY - rOut, cOsX + rOut, cOsY + rOut),
+            startAngleDegrees = startAngleDeg - 90f,
+            sweepAngleDegrees = 90f + alphaOutDeg,
+            forceMoveTo = false,
+        )
+    }
+
+    val outerSweep = (sweepAngleDeg - 2f * alphaOutDeg).coerceAtLeast(0f)
+    if (outerSweep > 1e-4f) {
+        out.arcTo(
+            rect = Rect(cx - outerRadius, cy - outerRadius, cx + outerRadius, cy + outerRadius),
+            startAngleDegrees = startAngleDeg + alphaOutDeg,
+            sweepAngleDegrees = outerSweep,
+            forceMoveTo = false,
+        )
+    }
+
+    if (rOut > 1e-4f) {
+        val cOeAngle = endRad - alphaOutRad
+        val cOeX = cx + (dOut * cos(cOeAngle)).toFloat()
+        val cOeY = cy + (dOut * sin(cOeAngle)).toFloat()
+        out.arcTo(
+            rect = Rect(cOeX - rOut, cOeY - rOut, cOeX + rOut, cOeY + rOut),
+            startAngleDegrees = endDeg - alphaOutDeg,
+            sweepAngleDegrees = 90f + alphaOutDeg,
+            forceMoveTo = false,
+        )
+    }
+
+    out.lineTo(
+        cx + (tIn * cos(endRad)).toFloat(),
+        cy + (tIn * sin(endRad)).toFloat(),
+    )
+
+    if (rIn > 1e-4f) {
+        val cIeAngle = endRad - alphaInRad
+        val cIeX = cx + (dIn * cos(cIeAngle)).toFloat()
+        val cIeY = cy + (dIn * sin(cIeAngle)).toFloat()
+        out.arcTo(
+            rect = Rect(cIeX - rIn, cIeY - rIn, cIeX + rIn, cIeY + rIn),
+            startAngleDegrees = endDeg + 90f,
+            sweepAngleDegrees = 90f - alphaInDeg,
+            forceMoveTo = false,
+        )
+    }
+
+    val innerSweep = (sweepAngleDeg - 2f * alphaInDeg).coerceAtLeast(0f)
+    if (innerSweep > 1e-4f) {
+        out.arcTo(
+            rect = Rect(cx - safeInnerR, cy - safeInnerR, cx + safeInnerR, cy + safeInnerR),
+            startAngleDegrees = endDeg - alphaInDeg,
+            sweepAngleDegrees = -innerSweep,
+            forceMoveTo = false,
+        )
+    }
+
+    if (rIn > 1e-4f) {
+        val cIsAngle = startRad + alphaInRad
+        val cIsX = cx + (dIn * cos(cIsAngle)).toFloat()
+        val cIsY = cy + (dIn * sin(cIsAngle)).toFloat()
+        out.arcTo(
+            rect = Rect(cIsX - rIn, cIsY - rIn, cIsX + rIn, cIsY + rIn),
+            startAngleDegrees = startAngleDeg + alphaInDeg - 180f,
+            sweepAngleDegrees = 90f - alphaInDeg,
+            forceMoveTo = false,
+        )
+    }
+
+    out.close()
+    return out
 }
 
 @Composable

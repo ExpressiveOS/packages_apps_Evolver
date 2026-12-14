@@ -93,8 +93,16 @@ object WhatsNewCatalog {
         updateTemplate: String,
         cleanTemplate: String,
     ): String {
-        val cleanBuild = buildVersion.trim()
         val template = if (mode == MODE_CLEAN_INSTALL) cleanTemplate else updateTemplate
+        val trimmedBuild = buildVersion.trim()
+        val cleanBuild = if (
+            mode == MODE_CLEAN_INSTALL &&
+            template.contains("ExpressiveOS", ignoreCase = true)
+        ) {
+            trimmedBuild.replaceFirst(LEADING_EOS_PREFIX_REGEX, "").trim()
+        } else {
+            trimmedBuild
+        }
         val formatted = when {
             template.contains("%1\$s") || template.contains("%s") ->
                 runCatching { String.format(Locale.getDefault(), template, cleanBuild) }
@@ -109,5 +117,19 @@ object WhatsNewCatalog {
         return formatted.replace(MULTI_SPACE_REGEX, " ").trim()
     }
 
+    /**
+     * Preserves active wizard stage & step when a singleTop `onNewIntent` arrives with the same
+     * non-replay mode (e.g., SystemUI process restart mid-tour), while resetting to `INTRO` / `0`
+     * for explicit Studio `replay` launches or mode changes.
+     */
+    fun shouldResetNavigationOnNewIntent(
+        currentTourMode: String,
+        incomingTourMode: String,
+    ): Boolean {
+        if (incomingTourMode == MODE_REPLAY) return true
+        return incomingTourMode != currentTourMode
+    }
+
+    private val LEADING_EOS_PREFIX_REGEX = Regex("^(?i)expressiveos(?:[-_\\s]+|$)")
     private val MULTI_SPACE_REGEX = Regex(" {2,}")
 }

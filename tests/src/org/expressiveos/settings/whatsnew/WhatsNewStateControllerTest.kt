@@ -7,6 +7,7 @@ package org.expressiveos.settings.whatsnew
 
 import android.app.Application
 import android.content.ContentResolver
+import android.content.Context
 import android.os.UserHandle
 import android.provider.Settings
 import androidx.test.core.app.ApplicationProvider
@@ -31,11 +32,13 @@ class WhatsNewStateControllerTest {
     @JvmField
     val perTestTimeout: TestRule = EosSameThreadWatchdogRule(timeoutMs = 15_000L)
 
+    private lateinit var appContext: Application
     private lateinit var resolver: ContentResolver
 
     @Before
     fun setUp() {
-        resolver = ApplicationProvider.getApplicationContext<Application>().contentResolver
+        appContext = ApplicationProvider.getApplicationContext()
+        resolver = appContext.contentResolver
     }
 
     private class FakeSettingsStore : WhatsNewStateController.SettingsStore {
@@ -101,7 +104,6 @@ class WhatsNewStateControllerTest {
             .containsExactlyElementsIn(expectedIds)
             .inOrder()
 
-        // Explicit launch when already at or above LATEST_CATALOG_REV falls back to latest rev steps.
         assertThat(WhatsNewCatalog.stepsForTour("update", fromRev = 1).map { it.id })
             .containsExactlyElementsIn(expectedIds)
             .inOrder()
@@ -180,6 +182,81 @@ class WhatsNewStateControllerTest {
     }
 
     @Test
+    fun catalogFormatIntroHeadline_stripsDuplicateExpressiveOsPrefixOnCleanInstall() {
+        val updateTpl = "Here's what's new in this update %1\$s"
+        val cleanTpl = "Welcome to ExpressiveOS %1\$s"
+        val kodiakBuild = "ExpressiveOS-17.0-20261213-kodiak-2.0-Official"
+
+        val cleanHeadline = WhatsNewCatalog.formatIntroHeadline(
+            mode = "clean_install",
+            buildVersion = kodiakBuild,
+            updateTemplate = updateTpl,
+            cleanTemplate = cleanTpl,
+        )
+        assertThat(cleanHeadline)
+            .isEqualTo("Welcome to ExpressiveOS 17.0-20261213-kodiak-2.0-Official")
+        assertThat(cleanHeadline).doesNotContain("ExpressiveOS ExpressiveOS")
+
+        val cleanSpaceBuild = WhatsNewCatalog.formatIntroHeadline(
+            mode = "clean_install",
+            buildVersion = "expressiveos 17.0-20261213-kodiak",
+            updateTemplate = updateTpl,
+            cleanTemplate = cleanTpl,
+        )
+        assertThat(cleanSpaceBuild)
+            .isEqualTo("Welcome to ExpressiveOS 17.0-20261213-kodiak")
+
+        // Update headline retains full build identifier since updateTemplate lacks "ExpressiveOS".
+        val updateHeadline = WhatsNewCatalog.formatIntroHeadline(
+            mode = "update",
+            buildVersion = kodiakBuild,
+            updateTemplate = updateTpl,
+            cleanTemplate = cleanTpl,
+        )
+        assertThat(updateHeadline)
+            .isEqualTo("Here's what's new in this update ExpressiveOS-17.0-20261213-kodiak-2.0-Official")
+    }
+
+    @Test
+    fun shouldResetNavigationOnNewIntent_preservesStageWhenNonReplayModeUnchanged() {
+        assertThat(
+            WhatsNewCatalog.shouldResetNavigationOnNewIntent(
+                currentTourMode = WhatsNewCatalog.MODE_UPDATE,
+                incomingTourMode = WhatsNewCatalog.MODE_UPDATE,
+            )
+        ).isFalse()
+
+        assertThat(
+            WhatsNewCatalog.shouldResetNavigationOnNewIntent(
+                currentTourMode = WhatsNewCatalog.MODE_CLEAN_INSTALL,
+                incomingTourMode = WhatsNewCatalog.MODE_CLEAN_INSTALL,
+            )
+        ).isFalse()
+
+        // Explicit Studio replay always restarts from Intro / step 0.
+        assertThat(
+            WhatsNewCatalog.shouldResetNavigationOnNewIntent(
+                currentTourMode = WhatsNewCatalog.MODE_REPLAY,
+                incomingTourMode = WhatsNewCatalog.MODE_REPLAY,
+            )
+        ).isTrue()
+
+        // Mode transitions reset navigation.
+        assertThat(
+            WhatsNewCatalog.shouldResetNavigationOnNewIntent(
+                currentTourMode = WhatsNewCatalog.MODE_UPDATE,
+                incomingTourMode = WhatsNewCatalog.MODE_REPLAY,
+            )
+        ).isTrue()
+        assertThat(
+            WhatsNewCatalog.shouldResetNavigationOnNewIntent(
+                currentTourMode = WhatsNewCatalog.MODE_CLEAN_INSTALL,
+                incomingTourMode = WhatsNewCatalog.MODE_UPDATE,
+            )
+        ).isTrue()
+    }
+
+    @Test
     fun glassMaterialSelection_autoClearsPureBlackAndRestoresOnSolidRevert() {
         val store = FakeSettingsStore().apply {
             putSecureInt(Settings.Secure.EOS_BLACK_THEME, 1)
@@ -191,26 +268,85 @@ class WhatsNewStateControllerTest {
         assertThat(controller.initialBerryBlack).isEqualTo(1)
         assertThat(controller.autoClearedPureBlack).isFalse()
 
-        // Selecting Frosted (1) auto-clears both Pure Black flags.
         controller.selectGlassMaterial(1)
         assertThat(store.getSystemInt(Settings.System.EOS_GLASS_MATERIAL, -1)).isEqualTo(1)
         assertThat(store.getSecureInt(Settings.Secure.EOS_BLACK_THEME, -1)).isEqualTo(0)
         assertThat(store.getSecureInt("berry_black_theme", -1)).isEqualTo(0)
         assertThat(controller.autoClearedPureBlack).isTrue()
 
-        // Switching from Frosted (1) to Liquid (2) keeps autoClearedPureBlack=true.
         controller.selectGlassMaterial(2)
         assertThat(store.getSystemInt(Settings.System.EOS_GLASS_MATERIAL, -1)).isEqualTo(2)
         assertThat(store.getSecureInt(Settings.Secure.EOS_BLACK_THEME, -1)).isEqualTo(0)
         assertThat(store.getSecureInt("berry_black_theme", -1)).isEqualTo(0)
         assertThat(controller.autoClearedPureBlack).isTrue()
 
-        // Reverting back to Solid (0) restores initial Pure Black flags and resets autoClearedPureBlack.
         controller.selectGlassMaterial(0)
         assertThat(store.getSystemInt(Settings.System.EOS_GLASS_MATERIAL, -1)).isEqualTo(0)
         assertThat(store.getSecureInt(Settings.Secure.EOS_BLACK_THEME, -1)).isEqualTo(1)
         assertThat(store.getSecureInt("berry_black_theme", -1)).isEqualTo(1)
         assertThat(controller.autoClearedPureBlack).isFalse()
+    }
+
+    @Test
+    fun pureBlackRestore_survivesControllerRecreationAfterRroOverlayToggle() {
+        val settingsStore = FakeSettingsStore().apply {
+            putSecureInt(Settings.Secure.EOS_BLACK_THEME, 1)
+            putSecureInt("berry_black_theme", 1)
+            putSystemInt(Settings.System.EOS_GLASS_MATERIAL, WhatsNewStateController.GLASS_SOLID)
+        }
+        val prefs = appContext.getSharedPreferences(
+            "whats_new_pure_black_session_test",
+            Context.MODE_PRIVATE,
+        )
+        prefs.edit().clear().commit()
+        val sessionStore = WhatsNewStateController.SharedPreferencesPureBlackSessionStore(
+            prefs = prefs,
+            userId = 0,
+        )
+
+        val controller1 = WhatsNewStateController(settingsStore, sessionStore)
+        controller1.selectGlassMaterial(WhatsNewStateController.GLASS_FROSTED)
+
+        assertThat(settingsStore.getSecureInt(Settings.Secure.EOS_BLACK_THEME, -1)).isEqualTo(0)
+        assertThat(settingsStore.getSecureInt("berry_black_theme", -1)).isEqualTo(0)
+        assertThat(controller1.pureBlackAutoCleared).isTrue()
+
+        // Simulate Activity destruction + recreation triggered by Pure Black RRO overlay toggle:
+        // settingsStore now has eos_black_theme=0, berry_black_theme=0!
+        val controller2 = WhatsNewStateController(settingsStore, sessionStore)
+        assertThat(controller2.initialEosBlack).isEqualTo(1)
+        assertThat(controller2.initialBerryBlack).isEqualTo(1)
+        assertThat(controller2.pureBlackAutoCleared).isTrue()
+        assertThat(controller2.snapshot.autoClearedPureBlack).isTrue()
+
+        // User reverts to SOLID in recreated Activity -> Pure Black 1/1 is restored!
+        controller2.selectGlassMaterial(WhatsNewStateController.GLASS_SOLID)
+        assertThat(settingsStore.getSecureInt(Settings.Secure.EOS_BLACK_THEME, -1)).isEqualTo(1)
+        assertThat(settingsStore.getSecureInt("berry_black_theme", -1)).isEqualTo(1)
+        assertThat(controller2.pureBlackAutoCleared).isFalse()
+        assertThat(controller2.snapshot.autoClearedPureBlack).isFalse()
+    }
+
+    @Test
+    fun completeTour_clearsPureBlackSessionStore() {
+        val settingsStore = FakeSettingsStore().apply {
+            putSecureInt(Settings.Secure.EOS_BLACK_THEME, 1)
+            putSecureInt("berry_black_theme", 1)
+        }
+        val sessionStore = WhatsNewStateController.InMemoryPureBlackSessionStore()
+        val controller1 = WhatsNewStateController(settingsStore, sessionStore)
+        controller1.selectGlassMaterial(WhatsNewStateController.GLASS_LIQUID)
+        assertThat(sessionStore.read()).isNotNull()
+        assertThat(sessionStore.read()!!.autoClearedPureBlack).isTrue()
+
+        controller1.markTourCompleted("ExpressiveOS-17.0-20261213-kodiak-2.0-Official")
+        assertThat(sessionStore.read()).isNull()
+
+        // Future replay starts cleanly from current settings (0/0, autoCleared=false).
+        val replayController = WhatsNewStateController(settingsStore, sessionStore)
+        assertThat(replayController.initialEosBlack).isEqualTo(0)
+        assertThat(replayController.initialBerryBlack).isEqualTo(0)
+        assertThat(replayController.pureBlackAutoCleared).isFalse()
     }
 
     @Test
@@ -253,7 +389,6 @@ class WhatsNewStateControllerTest {
         val store = FakeSettingsStore()
         val controller = WhatsNewStateController(store)
 
-        // iOS 27 defaults when unset
         assertThat(controller.snapshot.glassBlurStrength).isEqualTo(65)
         assertThat(controller.snapshot.glassRimLight).isEqualTo(55)
 
@@ -336,7 +471,6 @@ class WhatsNewStateControllerTest {
         )
         assertThat(EosQsThemeCodec.decode(rawVolumeOn).showVolumeSlider).isTrue()
 
-        // In-memory store fallback also syncs canonical spec JSON + preset atomically.
         val fakeStore = FakeSettingsStore()
         val fakeController = WhatsNewStateController(fakeStore)
         fakeController.selectQsPreset(EosQsPreset.BENTO.id)

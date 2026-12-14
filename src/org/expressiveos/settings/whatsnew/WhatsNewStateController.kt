@@ -6,6 +6,7 @@
 package org.expressiveos.settings.whatsnew
 
 import android.content.ContentResolver
+import android.content.SharedPreferences
 import android.os.UserHandle
 import android.provider.Settings
 import java.util.concurrent.CopyOnWriteArraySet
@@ -14,12 +15,91 @@ import org.json.JSONObject
 
 /**
  * Pure-Black-aware state controller backing the interactive What's New onboarding tour.
- * Abstracts [SettingsStore] so every state transition is deterministically unit-testable while
- * delegating Quick Settings preset & volume slider mutations 1:1 with [EosQsStudioSync].
+ * Abstracts [SettingsStore] and [PureBlackSessionStore] so every state transition—including
+ * Activity destruction and recreation triggered by Pure Black RRO overlay toggles—is 100%
+ * deterministically unit-testable while delegating Quick Settings mutations 1:1 with
+ * [EosQsStudioSync].
  */
-class WhatsNewStateController(
+class WhatsNewStateController @JvmOverloads constructor(
     private val store: SettingsStore,
+    private val sessionStore: PureBlackSessionStore = InMemoryPureBlackSessionStore(),
+    restoredSnapshot: PureBlackSessionSnapshot? = null,
 ) {
+
+    data class PureBlackSessionSnapshot(
+        val initialEosBlack: Int,
+        val initialBerryBlack: Int,
+        val autoClearedPureBlack: Boolean,
+    )
+
+    interface PureBlackSessionStore {
+        fun read(): PureBlackSessionSnapshot?
+        fun write(snapshot: PureBlackSessionSnapshot)
+        fun clear()
+    }
+
+    class InMemoryPureBlackSessionStore(
+        initial: PureBlackSessionSnapshot? = null,
+    ) : PureBlackSessionStore {
+        private var current: PureBlackSessionSnapshot? = initial
+
+        override fun read(): PureBlackSessionSnapshot? = current
+
+        override fun write(snapshot: PureBlackSessionSnapshot) {
+            current = snapshot
+        }
+
+        override fun clear() {
+            current = null
+        }
+    }
+
+    class SharedPreferencesPureBlackSessionStore(
+        private val prefs: SharedPreferences,
+        private val userId: Int = UserHandle.myUserId(),
+    ) : PureBlackSessionStore {
+
+        private fun keyActive(): String = "pb_session_active_u$userId"
+        private fun keyInitialEos(): String = "pb_initial_eos_u$userId"
+        private fun keyInitialBerry(): String = "pb_initial_berry_u$userId"
+        private fun keyAutoCleared(): String = "pb_auto_cleared_u$userId"
+
+        override fun read(): PureBlackSessionSnapshot? {
+            return runCatching {
+                if (!prefs.getBoolean(keyActive(), false)) {
+                    null
+                } else {
+                    PureBlackSessionSnapshot(
+                        initialEosBlack = prefs.getInt(keyInitialEos(), 0),
+                        initialBerryBlack = prefs.getInt(keyInitialBerry(), 0),
+                        autoClearedPureBlack = prefs.getBoolean(keyAutoCleared(), false),
+                    )
+                }
+            }.getOrNull()
+        }
+
+        override fun write(snapshot: PureBlackSessionSnapshot) {
+            runCatching {
+                prefs.edit()
+                    .putBoolean(keyActive(), true)
+                    .putInt(keyInitialEos(), snapshot.initialEosBlack)
+                    .putInt(keyInitialBerry(), snapshot.initialBerryBlack)
+                    .putBoolean(keyAutoCleared(), snapshot.autoClearedPureBlack)
+                    .apply()
+            }
+        }
+
+        override fun clear() {
+            runCatching {
+                prefs.edit()
+                    .remove(keyActive())
+                    .remove(keyInitialEos())
+                    .remove(keyInitialBerry())
+                    .remove(keyAutoCleared())
+                    .apply()
+            }
+        }
+    }
 
     interface SettingsStore {
         fun getSystemInt(key: String, defaultValue: Int): Int
@@ -252,8 +332,35 @@ class WhatsNewStateController(
         private const val VOLUME_MODE_DEFAULT_BELOW = 3
 
         @JvmStatic
-        fun fromContentResolver(contentResolver: ContentResolver): WhatsNewStateController =
-            WhatsNewStateController(ContentResolverSettingsStore(contentResolver))
+        @JvmOverloads
+        fun fromContentResolver(
+            contentResolver: ContentResolver,
+            sessionStore: PureBlackSessionStore = InMemoryPureBlackSessionStore(),
+            restoredSnapshot: PureBlackSessionSnapshot? = null,
+        ): WhatsNewStateController = WhatsNewStateController(
+            store = ContentResolverSettingsStore(contentResolver),
+            sessionStore = sessionStore,
+            restoredSnapshot = restoredSnapshot,
+        )
+
+        private fun resolveOrCreateSession(
+            store: SettingsStore,
+            sessionStore: PureBlackSessionStore,
+            restoredSnapshot: PureBlackSessionSnapshot?,
+        ): PureBlackSessionSnapshot {
+            val persisted = sessionStore.read() ?: restoredSnapshot
+            if (persisted != null) {
+                sessionStore.write(persisted)
+                return persisted
+            }
+            val fresh = PureBlackSessionSnapshot(
+                initialEosBlack = store.getSecureInt(Settings.Secure.EOS_BLACK_THEME, 0),
+                initialBerryBlack = store.getSecureInt(KEY_BERRY_BLACK_THEME, 0),
+                autoClearedPureBlack = false,
+            )
+            sessionStore.write(fresh)
+            return fresh
+        }
 
         private fun presetDefaultsForStore(presetId: Int): EosQsStudioSync.PresetDefaults =
             when (presetId) {
@@ -320,13 +427,24 @@ class WhatsNewStateController(
             }
     }
 
-    val initialEosBlack: Int =
-        store.getSecureInt(Settings.Secure.EOS_BLACK_THEME, 0)
-    val initialBerryBlack: Int =
-        store.getSecureInt(KEY_BERRY_BLACK_THEME, 0)
+    private val initialSession: PureBlackSessionSnapshot =
+        resolveOrCreateSession(store, sessionStore, restoredSnapshot)
 
-    var autoClearedPureBlack: Boolean = false
+    val initialEosBlack: Int = initialSession.initialEosBlack
+    val initialBerryBlack: Int = initialSession.initialBerryBlack
+
+    var autoClearedPureBlack: Boolean = initialSession.autoClearedPureBlack
         private set
+
+    val pureBlackAutoCleared: Boolean
+        get() = autoClearedPureBlack
+
+    val pureBlackSessionSnapshot: PureBlackSessionSnapshot
+        get() = PureBlackSessionSnapshot(
+            initialEosBlack = initialEosBlack,
+            initialBerryBlack = initialBerryBlack,
+            autoClearedPureBlack = autoClearedPureBlack,
+        )
 
     private val listeners = CopyOnWriteArraySet<Listener>()
 
@@ -345,6 +463,11 @@ class WhatsNewStateController(
         publishSnapshot()
     }
 
+    /** Clears persisted Pure Black session snapshot on explicit tour exit or completion. */
+    fun clearSession() {
+        sessionStore.clear()
+    }
+
     fun selectGlassMaterial(materialId: Int) {
         val clamped = materialId.coerceIn(GLASS_SOLID, GLASS_LIQUID)
         store.putSystemInt(Settings.System.EOS_GLASS_MATERIAL, clamped)
@@ -354,10 +477,12 @@ class WhatsNewStateController(
             store.putSecureInt(Settings.Secure.EOS_BLACK_THEME, 0)
             store.putSecureInt(KEY_BERRY_BLACK_THEME, 0)
             autoClearedPureBlack = true
+            sessionStore.write(pureBlackSessionSnapshot)
         } else if (clamped == GLASS_SOLID && autoClearedPureBlack) {
             store.putSecureInt(Settings.Secure.EOS_BLACK_THEME, initialEosBlack)
             store.putSecureInt(KEY_BERRY_BLACK_THEME, initialBerryBlack)
             autoClearedPureBlack = false
+            sessionStore.write(pureBlackSessionSnapshot)
         }
         publishSnapshot()
     }
@@ -409,6 +534,7 @@ class WhatsNewStateController(
         )
         store.putSecureString(Settings.Secure.EOS_WHATS_NEW_SEEN_BUILD, buildVersion)
         store.putSecureString(Settings.Secure.EOS_WHATS_NEW_INSTALL_MODE, "")
+        sessionStore.clear()
         publishSnapshot()
     }
 

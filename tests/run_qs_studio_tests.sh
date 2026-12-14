@@ -6,6 +6,20 @@ set -euo pipefail
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 TOP="$(cd "$SCRIPT_DIR/../../../.." && pwd)"
 
+EVOLVER_ROOT="$SCRIPT_DIR/.."
+EVOLVER_CATALOG="$EVOLVER_ROOT/src/org/expressiveos/settings/whatsnew/WhatsNewCatalog.kt"
+SYSUI_CONTRACT="$TOP/frameworks/base/packages/SystemUI/src/com/android/systemui/eos/whatsnew/WhatsNewTourContract.kt"
+
+if [[ -f "$SYSUI_CONTRACT" ]]; then
+    EVOLVER_REV="$(sed -nE 's/.*const val LATEST_CATALOG_REV(:[[:space:]]*Int)?[[:space:]]*=[[:space:]]*([0-9]+).*/\2/p' "$EVOLVER_CATALOG" | head -n 1)"
+    SYSUI_REV="$(sed -nE 's/.*const val LATEST_CATALOG_REV(:[[:space:]]*Int)?[[:space:]]*=[[:space:]]*([0-9]+).*/\2/p' "$SYSUI_CONTRACT" | head -n 1)"
+    if [[ -z "$EVOLVER_REV" || -z "$SYSUI_REV" || "$EVOLVER_REV" != "$SYSUI_REV" ]]; then
+        echo "LATEST_CATALOG_REV mismatch: Evolver='$EVOLVER_REV' vs SystemUI='$SYSUI_REV'" >&2
+        exit 1
+    fi
+    echo "Verified cross-repo LATEST_CATALOG_REV parity: $EVOLVER_REV"
+fi
+
 KOTLINC="$TOP/external/kotlinc/bin/kotlinc"
 JAVA_BIN="$TOP/prebuilts/jdk/jdk25/linux-x86/bin/java"
 FW_JAR="$TOP/out/soong/.intermediates/frameworks/base/framework-minus-apex"
@@ -25,7 +39,6 @@ done
 TMPD="$(mktemp -d)"
 trap 'rm -rf "$TMPD"' EXIT
 
-EVOLVER_ROOT="$SCRIPT_DIR/.."
 timeout --kill-after=10 120 "$KOTLINC" \
     -cp "$FW_JAR:$ROBO_JAR:$ANDROID_CURRENT" \
     -d "$TMPD" \
