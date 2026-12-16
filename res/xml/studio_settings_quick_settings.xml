@@ -94,7 +94,7 @@
             android:title="@string/qs_show_volume_slider_title"
             android:entries="@array/qs_show_volume_slider_entries"
             android:entryValues="@array/qs_show_volume_slider_values"
-            android:defaultValue="1" />
+            android:defaultValue="3" />
 
         <!-- Brightness slider style -->
         <org.expressiveos.settings.preferences.SystemSettingListPreference
