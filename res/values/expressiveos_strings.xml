@@ -1308,9 +1308,11 @@
     <string name="about_telegram_summary">Chat with us on Telegram</string>
     <string name="about_github_title" translatable="false">GitHub</string>
     <string name="about_github_summary">Browse our code on GitHub</string>
-    <string name="about_maintainer_title">Maintainer</string>
+    <string name="about_maintainer_title">Maintainers</string>
     <string name="about_maintainer_name" translatable="false">Daryl Denson</string>
     <string name="about_maintainer_summary" translatable="false">denson9874</string>
+    <string name="about_maintainer_vanilla_name" translatable="false">Matt Evangelisti</string>
+    <string name="about_maintainer_vanilla_summary" translatable="false">mjevange</string>
     <string name="about_thanks_title">Special thanks</string>
     <string name="about_thanks_loic_name" translatable="false">Loïc</string>
     <string name="about_thanks_loic_summary">Without Loïc, this ROM would never have happened. His concept inspired the boot animation’s motion, and he even offered to translate the ROM into French. Thank you, Loïc.</string>

@@ -67,6 +67,15 @@
                 android:action="android.intent.action.VIEW"
                 android:data="https://github.com/denson9874" />
         </Preference>
+
+        <Preference
+            android:key="about_maintainer_vanilla"
+            android:title="@string/about_maintainer_vanilla_name"
+            android:summary="@string/about_maintainer_vanilla_summary">
+            <intent
+                android:action="android.intent.action.VIEW"
+                android:data="https://github.com/mjevange" />
+        </Preference>
     </PreferenceCategory>
 
     <PreferenceCategory
