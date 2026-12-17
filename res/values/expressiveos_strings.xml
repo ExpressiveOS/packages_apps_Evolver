@@ -1316,6 +1316,7 @@
     <string name="about_thanks_loic_summary">Without Loïc, this ROM would never have happened. His concept inspired the boot animation’s motion, and he even offered to translate the ROM into French. Thank you, Loïc.</string>
 
     <!-- Changelog -->
+    <string name="changelog_url" translatable="false">https://raw.githubusercontent.com/denson9874/expressiveos_ota/main/changelogs/v2/%1$s.txt</string>
     <string name="changelog_title">Changelog</string>
     <string name="changelog_summary">View changes in the ROM</string>
     <string name="changelog_error_no_official">No changelog is available for this device or build. Visit %1$s for more information.</string>
