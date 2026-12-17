@@ -46,8 +46,6 @@ public class ChangelogFragment extends SettingsPreferenceFragment {
     private TextView textView;
     private volatile boolean mViewDestroyed;
 
-    private static final String CHANGELOG_URL_TEMPLATE =
-            "https://raw.githubusercontent.com/denson9874/expressiveos_ota/main/changelogs/v2/%s.txt";
     private static final String OTA_REPO_URL = "https://github.com/denson9874/expressiveos_ota";
 
     private static final Pattern MD_HEADING = Pattern.compile("^(#{1,3})\\s+(.+?)\\s*#*$");
@@ -89,7 +87,7 @@ public class ChangelogFragment extends SettingsPreferenceFragment {
         final TextView targetView = textView;
 
         new Thread(() -> {
-            String data = fetchChangelog(String.format(CHANGELOG_URL_TEMPLATE, device));
+            String data = fetchChangelog(context.getString(R.string.changelog_url, device));
 
             if (data == null) {
                 final String fallbackText = context.getString(

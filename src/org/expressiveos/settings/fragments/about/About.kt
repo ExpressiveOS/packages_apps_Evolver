@@ -41,6 +41,10 @@ class About : SettingsPreferenceFragment(), Preference.OnPreferenceChangeListene
         findPreference<Preference>("about_maintainer")?.let {
             GithubAvatarLoader.getInstance().load(requireContext(), it, "denson9874")
         }
+
+        findPreference<Preference>("about_maintainer_vanilla")?.let {
+            GithubAvatarLoader.getInstance().load(requireContext(), it, "mjevange")
+        }
     }
 
     override fun onPreferenceChange(preference: Preference, newValue: Any?) = false
