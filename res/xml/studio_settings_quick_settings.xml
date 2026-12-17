@@ -80,13 +80,21 @@
             android:entryValues="@array/quick_settings_show_brightness_slider_values"
             android:defaultValue="1" />
 
+        <!-- Volume slider quick toggle -->
+        <androidx.preference.SwitchPreferenceCompat
+            android:key="eos_qs_volume_slider_switch"
+            android:title="@string/eos_qs_volume_slider_title"
+            android:summary="@string/eos_qs_volume_slider_summary"
+            android:persistent="false"
+            android:defaultValue="true" />
+
         <!-- Volume slider -->
         <org.expressiveos.settings.preferences.SystemSettingListPreference
             android:key="qs_show_volume_slider"
             android:title="@string/qs_show_volume_slider_title"
             android:entries="@array/qs_show_volume_slider_entries"
             android:entryValues="@array/qs_show_volume_slider_values"
-            android:defaultValue="1" />
+            android:defaultValue="3" />
 
         <!-- Brightness slider style -->
         <org.expressiveos.settings.preferences.SystemSettingListPreference
@@ -146,6 +154,24 @@
             android:title="@string/qs_widget_slider_corner_title"
             android:summary="@string/qs_widget_slider_corner_summary"
             android:defaultValue="false" />-->
+
+        <org.expressiveos.settings.preferences.SystemSettingPickerListPreference
+            android:key="eos_qs_preset"
+            android:title="@string/eos_qs_preset_title"
+            android:entries="@array/eos_qs_preset_entries"
+            android:entryValues="@array/eos_qs_preset_values"
+            android:persistent="false"
+            android:defaultValue="0" />
+
+        <Preference
+            android:key="eos_qs_copy_share_code"
+            android:title="@string/eos_qs_copy_share_code_title"
+            android:summary="@string/eos_qs_copy_share_code_summary" />
+
+        <Preference
+            android:key="eos_qs_import_share_code"
+            android:title="@string/eos_qs_import_share_code_title"
+            android:summary="@string/eos_qs_import_share_code_summary" />
 
         <org.expressiveos.settings.preferences.SystemSettingListPreference
             android:key="qs_panel_style"

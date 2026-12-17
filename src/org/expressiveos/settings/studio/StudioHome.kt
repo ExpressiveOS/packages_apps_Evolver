@@ -99,7 +99,6 @@ private const val KEY_COLORS = "studio_colors"
 private const val KEY_HOLIDAY_THEMES = "studio_holiday_themes"
 private const val KEY_WALLPAPER_STYLES = "studio_wallpaper_styles"
 private const val KEY_CLOCK_STYLES = "studio_clock_styles"
-private const val KEY_CHANGELOG = "studio_changelog"
 
 private class Section(
     val key: String,
@@ -185,7 +184,7 @@ private fun HomeScreen(actions: StudioActions) {
         }
         HolidayThemesCard(onClick = { actions.open(KEY_HOLIDAY_THEMES) })
         ClockStylesCard(onClick = { actions.open(KEY_CLOCK_STYLES) })
-        WhatsNewCard(onClick = { actions.open(KEY_CHANGELOG) })
+        WhatsNewCard(onClick = { actions.openWhatsNewTour() })
         sections.chunked(2).forEach { row ->
             Row(
                 modifier = Modifier

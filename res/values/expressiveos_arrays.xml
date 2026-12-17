@@ -1465,4 +1465,113 @@
         <item>1</item>
         <item>2</item>
     </string-array>
+    <!-- Pie controls -->
+    <string-array name="pie_edges_entries" translatable="false">
+        <item>@string/pie_edges_left</item>
+        <item>@string/pie_edges_right</item>
+        <item>@string/pie_edges_both</item>
+    </string-array>
+
+    <string-array name="pie_edges_values" translatable="false">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+    </string-array>
+
+    <string-array name="pie_zone_entries" translatable="false">
+        <item>@string/pie_zone_bottom_third</item>
+        <item>@string/pie_zone_middle_third</item>
+        <item>@string/pie_zone_full_edge</item>
+    </string-array>
+
+    <string-array name="pie_zone_values" translatable="false">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+    </string-array>
+
+    <string-array name="pie_style_entries" translatable="false">
+        <item>@string/pie_style_classic</item>
+        <item>@string/pie_style_frosted_glass</item>
+        <item>@string/pie_style_neon</item>
+    </string-array>
+
+    <string-array name="pie_style_values" translatable="false">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+    </string-array>
+
+    <string-array name="pie_actions_entries" translatable="false">
+        <item>@string/pie_action_back</item>
+        <item>@string/pie_action_home</item>
+        <item>@string/pie_action_recents</item>
+        <item>@string/pie_action_notifications</item>
+        <item>@string/pie_action_qs</item>
+        <item>@string/pie_action_flashlight</item>
+        <item>@string/pie_action_screenshot</item>
+        <item>@string/pie_action_power</item>
+        <item>@string/pie_action_assistant</item>
+        <item>@string/pie_action_camera</item>
+    </string-array>
+
+    <string-array name="pie_actions_values" translatable="false">
+        <item>back</item>
+        <item>home</item>
+        <item>recents</item>
+        <item>notifications</item>
+        <item>qs</item>
+        <item>flashlight</item>
+        <item>screenshot</item>
+        <item>power</item>
+        <item>assistant</item>
+        <item>camera</item>
+    </string-array>
+    <string-array name="liquid_glass_material_entries" translatable="false">
+        <item>@string/liquid_glass_material_solid</item>
+        <item>@string/liquid_glass_material_frosted</item>
+        <item>@string/liquid_glass_material_liquid</item>
+    </string-array>
+
+    <string-array name="liquid_glass_material_values" translatable="false">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+    </string-array>
+
+    <string-array name="liquid_glass_surfaces_entries" translatable="false">
+        <item>@string/liquid_glass_surface_qs_tiles</item>
+        <item>@string/liquid_glass_surface_shade_notifications</item>
+        <item>@string/liquid_glass_surface_volume_panel</item>
+        <item>@string/liquid_glass_surface_power_menu</item>
+        <item>@string/liquid_glass_surface_dialogs</item>
+        <item>@string/liquid_glass_surface_pie</item>
+    </string-array>
+
+    <string-array name="liquid_glass_surfaces_values" translatable="false">
+        <item>qs_tiles</item>
+        <item>shade_notifications</item>
+        <item>volume_panel</item>
+        <item>power_menu</item>
+        <item>dialogs</item>
+        <item>pie</item>
+    </string-array>
+
+    <string-array name="eos_qs_preset_entries" translatable="false">
+        <item>@string/eos_qs_preset_expressive</item>
+        <item>@string/eos_qs_preset_classic</item>
+        <item>@string/eos_qs_preset_liquid_glass</item>
+        <item>@string/eos_qs_preset_bento</item>
+        <item>@string/eos_qs_preset_blueprint</item>
+        <item>@string/eos_qs_preset_soft_tonal</item>
+    </string-array>
+
+    <string-array name="eos_qs_preset_values" translatable="false">
+        <item>0</item>
+        <item>1</item>
+        <item>2</item>
+        <item>3</item>
+        <item>4</item>
+        <item>5</item>
+    </string-array>
 </resources>
