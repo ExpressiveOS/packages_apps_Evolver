@@ -107,7 +107,7 @@ class QSTileIconShapePreference @JvmOverloads constructor(
     private fun indexOfValue(key: String): Int =
         entryValues.indexOfFirst { it == key }
 
-    private fun updateSummary() {
+    fun updateSummary() {
         val idx = indexOfValue(getCurrentShapeKey())
         summary = if (idx >= 0) entries[idx] else entries.firstOrNull().orEmpty()
     }

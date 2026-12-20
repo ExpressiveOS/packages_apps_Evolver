@@ -5,18 +5,27 @@
 
 package org.expressiveos.settings.fragments.quicksettings;
 
+import android.content.ClipData;
+import android.content.ClipboardManager;
 import android.content.ContentResolver;
 import android.content.Context;
 import android.content.res.Resources;
+import android.database.ContentObserver;
+import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.UserHandle;
 import android.provider.Settings;
+import android.widget.Toast;
 
 import androidx.preference.ListPreference;
 import androidx.preference.Preference;
 import androidx.preference.Preference.OnPreferenceChangeListener;
 import androidx.preference.PreferenceCategory;
+import androidx.preference.PreferenceDataStore;
 import androidx.preference.SwitchPreferenceCompat;
+import androidx.preference.TwoStatePreference;
 
 import com.android.internal.logging.nano.MetricsProto.MetricsEvent;
 
@@ -27,6 +36,8 @@ import com.android.settingslib.search.SearchIndexable;
 
 import java.util.List;
 
+import org.expressiveos.settings.preferences.ExpressiveDialogs;
+import org.expressiveos.settings.preferences.QSTileIconShapePreference;
 import org.expressiveos.settings.preferences.SecureSettingListPreference;
 import org.expressiveos.settings.preferences.SystemSettingSwitchPreference;
 import org.expressiveos.settings.utils.DeviceUtils;
@@ -46,6 +57,10 @@ public class QuickSettings extends SettingsPreferenceFragment implements
     private static final String KEY_BRIGHTNESS_SLIDER_POSITION = "qs_brightness_slider_position";
     private static final String KEY_COMPACT_MEDIA_PLAYER_ENABLED = "qs_compact_media_player_mode";
     private static final String KEY_MEDIA_WAVEFORM_SEEKBAR = "media_waveform_seekbar";
+    private static final String KEY_EOS_QS_PRESET = "eos_qs_preset";
+    private static final String KEY_EOS_QS_COPY_SHARE_CODE = "eos_qs_copy_share_code";
+    private static final String KEY_EOS_QS_IMPORT_SHARE_CODE = "eos_qs_import_share_code";
+    private static final String KEY_EOS_QS_VOLUME_SLIDER_SWITCH = "eos_qs_volume_slider_switch";
     private static final String KEY_QS_PANEL_STYLE = "qs_panel_style";
 //    private static final String KEY_QS_SHOW_MEDIA_PLAYER = "qs_show_media_player";
 //    private static final String KEY_QS_TILE_ALTERNATE_COLOR = "qs_tile_alternate_color";
@@ -63,7 +78,20 @@ public class QuickSettings extends SettingsPreferenceFragment implements
 //    private static final String KEY_SINGLE_QS_TONE_ENABLED = "single_qs_tone_enabled";
 
     private ListPreference mBrightnessSliderPosition;
+    private ListPreference mQsPreset;
     private ListPreference mQsPanelStyle;
+    private Preference mCopyShareCodePref;
+    private Preference mImportShareCodePref;
+    private SwitchPreferenceCompat mQsVolumeSliderSwitch;
+    private boolean mSyncingUi;
+
+    private final ContentObserver mQsThemeObserver =
+            new ContentObserver(new Handler(Looper.getMainLooper())) {
+                @Override
+                public void onChange(boolean selfChange, Uri uri) {
+                    refreshReactivePreferences();
+                }
+            };
     private ListPreference mShowBrightnessSlider;
     private ListPreference mVolumeSliderMode;
     private Preference mQsTileIconShape;
@@ -108,7 +136,13 @@ public class QuickSettings extends SettingsPreferenceFragment implements
 
         mVolumeSliderMode = findPreference(KEY_SHOW_VOLUME_SLIDER);
         if (mVolumeSliderMode != null) {
-            mVolumeSliderMode.setEnabled(showSlider);
+            mVolumeSliderMode.setOnPreferenceChangeListener(this);
+        }
+
+        mQsVolumeSliderSwitch = findPreference(KEY_EOS_QS_VOLUME_SLIDER_SWITCH);
+        if (mQsVolumeSliderSwitch != null) {
+            mQsVolumeSliderSwitch.setChecked(EosQsStudioSync.isVolumeSliderEnabled(resolver));
+            mQsVolumeSliderSwitch.setOnPreferenceChangeListener(this);
         }
 
         mBrightnessSliderPosition = findPreference(KEY_BRIGHTNESS_SLIDER_POSITION);
@@ -156,6 +190,27 @@ public class QuickSettings extends SettingsPreferenceFragment implements
             mCompactMediaPlayer.setOnPreferenceChangeListener(this);
         }
 
+        mQsPreset = findPreference(KEY_EOS_QS_PRESET);
+        if (mQsPreset != null) {
+            mQsPreset.setOnPreferenceChangeListener(this);
+        }
+
+        mCopyShareCodePref = findPreference(KEY_EOS_QS_COPY_SHARE_CODE);
+        if (mCopyShareCodePref != null) {
+            mCopyShareCodePref.setOnPreferenceClickListener(pref -> {
+                copyQsShareCode();
+                return true;
+            });
+        }
+
+        mImportShareCodePref = findPreference(KEY_EOS_QS_IMPORT_SHARE_CODE);
+        if (mImportShareCodePref != null) {
+            mImportShareCodePref.setOnPreferenceClickListener(pref -> {
+                promptImportQsShareCode();
+                return true;
+            });
+        }
+
         mQsPanelStyle = findPreference(KEY_QS_PANEL_STYLE);
         if (mQsPanelStyle != null) {
             mQsPanelStyle.setOnPreferenceChangeListener(this);
@@ -164,9 +219,173 @@ public class QuickSettings extends SettingsPreferenceFragment implements
         mQsTileIconShape = findPreference(KEY_QS_TILE_ICON_SHAPE);
         mQsTileLabelHide = findPreference(KEY_QS_TILE_LABEL_HIDE);
 
-        int panelStyle = Settings.System.getIntForUser(resolver,
-                Settings.System.QS_PANEL_STYLE, 0, UserHandle.USER_CURRENT);
-        updatePanelStylePrefs(panelStyle);
+        refreshReactivePreferences();
+    }
+
+    @Override
+    public void onResume() {
+        super.onResume();
+        final Context context = getContext();
+        if (context == null) return;
+        final ContentResolver cr = context.getContentResolver();
+        final String[] systemKeys = {
+                Settings.System.EOS_QS_PRESET,
+                Settings.System.EOS_QS_THEME_SPEC,
+                Settings.System.QS_PANEL_STYLE,
+                Settings.System.QS_SHOW_VOLUME_SLIDER,
+                Settings.System.QS_TILES_COLUMNS,
+                Settings.System.QS_TILE_ICON_SHAPE,
+                Settings.System.QS_TILE_LABEL_HIDE,
+        };
+        for (String key : systemKeys) {
+            cr.registerContentObserver(
+                    Settings.System.getUriFor(key),
+                    false,
+                    mQsThemeObserver,
+                    UserHandle.USER_ALL);
+        }
+        cr.registerContentObserver(
+                Settings.Secure.getUriFor(Settings.Secure.QS_BRIGHTNESS_SLIDER_POSITION),
+                false,
+                mQsThemeObserver,
+                UserHandle.USER_ALL);
+        refreshReactivePreferences();
+    }
+
+    @Override
+    public void onPause() {
+        final Context context = getContext();
+        if (context != null) {
+            context.getContentResolver().unregisterContentObserver(mQsThemeObserver);
+        }
+        super.onPause();
+    }
+
+    private void setListValueWithoutPersist(ListPreference pref, String value) {
+        if (pref == null) return;
+        final PreferenceDataStore store = pref.getPreferenceDataStore();
+        final boolean wasPersistent = pref.isPersistent();
+        pref.setPersistent(false);
+        if (store != null) {
+            pref.setPreferenceDataStore(null);
+        }
+        try {
+            pref.setValue(value);
+        } finally {
+            if (store != null) {
+                pref.setPreferenceDataStore(store);
+            }
+            pref.setPersistent(wasPersistent);
+        }
+    }
+
+    private void setCheckedWithoutPersist(TwoStatePreference pref, boolean checked) {
+        if (pref == null) return;
+        final PreferenceDataStore store = pref.getPreferenceDataStore();
+        final boolean wasPersistent = pref.isPersistent();
+        pref.setPersistent(false);
+        if (store != null) {
+            pref.setPreferenceDataStore(null);
+        }
+        try {
+            pref.setChecked(checked);
+        } finally {
+            if (store != null) {
+                pref.setPreferenceDataStore(store);
+            }
+            pref.setPersistent(wasPersistent);
+        }
+    }
+
+    private void refreshReactivePreferences() {
+        final Context context = getContext();
+        if (context == null) return;
+        final ContentResolver resolver = context.getContentResolver();
+        mSyncingUi = true;
+        try {
+            int presetId = EosQsStudioSync.readCurrentPresetId(resolver);
+            setListValueWithoutPersist(mQsPreset, String.valueOf(presetId));
+
+            int panelStyle = Settings.System.getIntForUser(
+                    resolver, Settings.System.QS_PANEL_STYLE, 0, UserHandle.USER_CURRENT);
+            setListValueWithoutPersist(mQsPanelStyle, String.valueOf(panelStyle));
+            updatePanelStylePrefs(panelStyle);
+
+            boolean volEnabled = EosQsStudioSync.isVolumeSliderEnabled(resolver);
+            setCheckedWithoutPersist(mQsVolumeSliderSwitch, volEnabled);
+
+            int volMode = Settings.System.getIntForUser(
+                    resolver,
+                    Settings.System.QS_SHOW_VOLUME_SLIDER,
+                    3,
+                    UserHandle.USER_CURRENT);
+            setListValueWithoutPersist(mVolumeSliderMode, String.valueOf(volMode));
+
+            int pos = Settings.Secure.getIntForUser(
+                    resolver,
+                    Settings.Secure.QS_BRIGHTNESS_SLIDER_POSITION,
+                    0,
+                    UserHandle.USER_CURRENT);
+            setListValueWithoutPersist(mBrightnessSliderPosition, String.valueOf(pos));
+
+            if (mQsTileLabelHide != null) {
+                boolean hidden = Settings.System.getIntForUser(
+                        resolver,
+                        Settings.System.QS_TILE_LABEL_HIDE,
+                        0,
+                        UserHandle.USER_CURRENT) != 0;
+                if (mQsTileLabelHide instanceof TwoStatePreference) {
+                    setCheckedWithoutPersist((TwoStatePreference) mQsTileLabelHide, hidden);
+                } else {
+                    mQsTileLabelHide.setChecked(hidden);
+                }
+            }
+            if (mQsTileIconShape instanceof QSTileIconShapePreference) {
+                ((QSTileIconShapePreference) mQsTileIconShape).updateSummary();
+            }
+        } finally {
+            mSyncingUi = false;
+        }
+    }
+
+    private void copyQsShareCode() {
+        final Context context = getContext();
+        if (context == null) return;
+        final String code = EosQsStudioSync.exportCurrentShareCode(context.getContentResolver());
+        final ClipboardManager cm = context.getSystemService(ClipboardManager.class);
+        if (cm != null) {
+            cm.setPrimaryClip(ClipData.newPlainText("EOS QS Look", code));
+        }
+        Toast.makeText(context, R.string.eos_qs_share_code_copied_toast, Toast.LENGTH_SHORT)
+                .show();
+    }
+
+    private void promptImportQsShareCode() {
+        final Context context = getContext();
+        if (context == null) return;
+        ExpressiveDialogs.showTextInputDialog(
+                context,
+                getString(R.string.eos_qs_import_share_code_title),
+                getString(R.string.eos_qs_import_share_code_summary),
+                "",
+                getString(R.string.eos_qs_import_action),
+                getString(android.R.string.cancel),
+                false,
+                true,
+                1,
+                3,
+                getString(R.string.eos_qs_import_share_code_hint),
+                text -> {
+                    boolean ok = EosQsStudioSync.importShareCode(
+                            context.getContentResolver(), text);
+                    int toastRes = ok
+                            ? R.string.eos_qs_share_code_applied_toast
+                            : R.string.eos_qs_share_code_invalid_toast;
+                    Toast.makeText(context, toastRes, Toast.LENGTH_SHORT).show();
+                    if (ok) {
+                        refreshReactivePreferences();
+                    }
+                });
     }
 
 //    private void updateWidgetPanelDependencies() {
@@ -194,7 +413,40 @@ public class QuickSettings extends SettingsPreferenceFragment implements
 
     @Override
     public boolean onPreferenceChange(Preference preference, Object newValue) {
-        if (preference == mShowBrightnessSlider) {
+        if (mSyncingUi) return true;
+        final Context context = getContext();
+        final ContentResolver resolver = context != null ? context.getContentResolver() : null;
+        if (preference == mQsPreset) {
+            if (!(newValue instanceof String) || resolver == null) return false;
+            final int presetId;
+            try {
+                presetId = Integer.parseInt((String) newValue);
+            } catch (NumberFormatException e) {
+                return false;
+            }
+            EosQsStudioSync.applyPreset(resolver, presetId);
+            refreshReactivePreferences();
+            return true;
+        } else if (preference == mQsVolumeSliderSwitch) {
+            if (!(newValue instanceof Boolean) || resolver == null) return false;
+            EosQsStudioSync.setVolumeSliderEnabled(resolver, (Boolean) newValue);
+            refreshReactivePreferences();
+            return true;
+        } else if (preference == mVolumeSliderMode) {
+            if (!(newValue instanceof String)) return false;
+            final int mode;
+            try {
+                mode = Integer.parseInt((String) newValue);
+            } catch (NumberFormatException e) {
+                return false;
+            }
+            if (mQsVolumeSliderSwitch != null) {
+                mSyncingUi = true;
+                setCheckedWithoutPersist(mQsVolumeSliderSwitch, mode != 0);
+                mSyncingUi = false;
+            }
+            return true;
+        } else if (preference == mShowBrightnessSlider) {
             if (!(newValue instanceof String)) return false;
             final int value;
             try {
@@ -204,8 +456,6 @@ public class QuickSettings extends SettingsPreferenceFragment implements
             }
             if (mBrightnessSliderPosition != null)
                 mBrightnessSliderPosition.setEnabled(value > 0);
-            if (mVolumeSliderMode != null)
-                mVolumeSliderMode.setEnabled(value > 0);
             if (mBrightnessSliderHaptic != null)
                 mBrightnessSliderHaptic.setEnabled(value > 0);
             if (mShowAutoBrightness != null)
@@ -221,7 +471,16 @@ public class QuickSettings extends SettingsPreferenceFragment implements
             } catch (NumberFormatException e) {
                 return false;
             }
+            if (resolver != null) {
+                boolean wantClassic = value == 1;
+                boolean currentlyClassic =
+                        EosQsStudioSync.readCurrentPresetId(resolver) == 1;
+                if (wantClassic != currentlyClassic) {
+                    EosQsStudioSync.applyPreset(resolver, wantClassic ? 1 : 0);
+                }
+            }
             updatePanelStylePrefs(value);
+            refreshReactivePreferences();
             return true;
         } else if (preference == mCompactMediaPlayer
                 || preference == mBrightnessSliderHaptic

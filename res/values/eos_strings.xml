@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: ExpressiveOS
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <!-- Liquid Glass Pure Black banner -->
+    <string name="liquid_glass_pure_black_paused_title">Paused while Pure Black is on</string>
+    <string name="liquid_glass_pure_black_paused_summary">Pure Black dark theme keeps surfaces true OLED black and pauses translucent glass blur. Turn off Pure Black to activate Frosted or Liquid glass.</string>
+    <string name="liquid_glass_disable_pure_black_action">Turn off Pure Black</string>
+
+    <!-- What's New interactive post-update & clean-install wizard -->
+    <string name="eos_whats_new_tour_title">What\'s new in ExpressiveOS</string>
+    <string name="eos_whats_new_intro_headline_update">Here\'s what\'s new in this update <xliff:g id="build_version" example="2.0-20261213">%1$s</xliff:g></string>
+    <string name="eos_whats_new_intro_headline_clean">Welcome to ExpressiveOS <xliff:g id="build_version" example="2.0-20261213">%1$s</xliff:g></string>
+    <string name="eos_whats_new_intro_subtitle">Preview and personalize your new ExpressiveOS surfaces in under a minute. Every choice applies live and can be changed anytime in Expressive Studio.</string>
+    <string name="eos_whats_new_view_changelog">View full changelog</string>
+    <string name="eos_whats_new_action_skip">Skip</string>
+    <string name="eos_whats_new_action_continue">Continue</string>
+    <string name="eos_whats_new_action_back">Back</string>
+    <string name="eos_whats_new_action_next">Next</string>
+    <string name="eos_whats_new_action_start">Start</string>
+    <string name="eos_whats_new_step_counter">Step <xliff:g id="current" example="1">%1$d</xliff:g> of <xliff:g id="total" example="3">%2$d</xliff:g></string>
+
+    <!-- Overview & Card 1: iOS 27 Glass -->
+    <string name="eos_whats_new_glass_title">Frosted &amp; Liquid Glass</string>
+    <string name="eos_whats_new_glass_overview">Flat satin translucency, directional hairline catch-lights, and live backdrop blur across Quick Settings, notifications, dialogs, and volume.</string>
+    <string name="eos_whats_new_glass_description">Choose Solid surfaces, calm Frosted satin blur, or Liquid Glass with subtle micro-edge specular refraction. Drag across the card to test the touch light pool.</string>
+    <string name="eos_whats_new_glass_frosted_short">Frosted</string>
+    <string name="eos_whats_new_glass_frost_depth">Frost depth</string>
+    <string name="eos_whats_new_glass_specular_rim">Specular rim</string>
+    <string name="eos_whats_new_glass_pure_black_active_notice">Pure Black dark theme is active. Selecting Frosted or Liquid Glass automatically turns off Pure Black so translucent blur can render.</string>
+    <string name="eos_whats_new_glass_pure_black_cleared_notice">Pure Black dark theme was turned off to activate translucent glass. Switch back to Solid here to restore Pure Black.</string>
+
+    <!-- Overview & Card 2: Quick Settings Look Studio -->
+    <string name="eos_whats_new_qs_title">Quick Settings Look Studio</string>
+    <string name="eos_whats_new_qs_overview">Six curated Quick Settings tile looks—including Bento cookie badges, Blueprint wireframes, and Liquid Glass—plus an optional inline volume bar.</string>
+    <string name="eos_whats_new_qs_description">Tap any preset to restyle your Quick Settings shade immediately, and choose whether to keep a media volume slider directly in Quick Settings.</string>
+    <string name="eos_whats_new_qs_volume_toggle">Volume slider in Quick Settings</string>
+    <string name="eos_whats_new_qs_preview_wifi" translatable="false">Expressive-5G</string>
+    <string name="eos_whats_new_qs_preview_bt">Bluetooth</string>
+    <string name="eos_whats_new_qs_preview_connected">Connected</string>
+    <string name="eos_whats_new_qs_preview_torch">Torch</string>
+    <string name="eos_whats_new_qs_preview_dnd">DND</string>
+
+    <!-- Overview & Card 3: Radial Pie Controls -->
+    <string name="eos_whats_new_pie_title">Radial Pie Controls</string>
+    <string name="eos_whats_new_pie_overview">One-handed semicircular edge navigation with Classic Material 3, Frosted Glass, and glowing Neon visual styles.</string>
+    <string name="eos_whats_new_pie_description">Touch or drag across the radial fan below to feel slice highlighting live, then choose whether to enable edge triggers right away.</string>
+    <string name="eos_whats_new_pie_enable_toggle">Use Pie controls</string>
+    <string name="eos_whats_new_pie_edges_left_short">Left</string>
+    <string name="eos_whats_new_pie_edges_right_short">Right</string>
+    <string name="eos_whats_new_pie_edges_both_short">Both edges</string>
+    <string name="eos_whats_new_pie_touch_hint">Tap or drag slices</string>
+
+    <!-- Stage 3: Final Welcome / Ready -->
+    <string name="eos_whats_new_ready_eyebrow">Welcome to ExpressiveOS</string>
+    <string name="eos_whats_new_ready_headline_update">You\'re all set</string>
+    <string name="eos_whats_new_ready_headline_clean">Welcome to ExpressiveOS</string>
+    <string name="eos_whats_new_ready_subtitle">Your personalized look is active right now. You can fine-tune every detail anytime in Settings \u2192 Expressive Studio.</string>
+    <string name="eos_whats_new_summary_glass_active"><xliff:g id="mode" example="Liquid glass">%1$s</xliff:g> \u00b7 <xliff:g id="blur" example="65">%2$d</xliff:g>%% frost \u00b7 <xliff:g id="rim" example="55">%3$d</xliff:g>%% rim</string>
+    <string name="eos_whats_new_summary_qs"><xliff:g id="preset" example="Bento">%1$s</xliff:g> \u00b7 <xliff:g id="volume" example="Volume slider on">%2$s</xliff:g></string>
+    <string name="eos_whats_new_summary_qs_vol_on">Volume slider on</string>
+    <string name="eos_whats_new_summary_qs_vol_off">Volume slider off</string>
+    <string name="eos_whats_new_summary_pie_on">On \u00b7 <xliff:g id="style" example="Frosted glass">%1$s</xliff:g> \u00b7 <xliff:g id="edges" example="Both edges">%2$s</xliff:g></string>
+    <string name="eos_whats_new_summary_pie_off">Off \u00b7 Available anytime in Expressive Studio</string>
+</resources>

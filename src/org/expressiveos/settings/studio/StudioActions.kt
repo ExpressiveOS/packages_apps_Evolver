@@ -5,6 +5,7 @@
 
 package org.expressiveos.settings.studio
 
+import android.content.Intent
 import android.os.UserHandle
 import android.os.UserManager
 import android.provider.Settings
@@ -100,7 +101,24 @@ class StudioActions(private val fragment: PreferenceFragmentCompat) {
         )
     }
 
+    /** Launches the interactive What's New SetupWizard tour in replay mode. */
+    fun openWhatsNewTour() {
+        if (!fragment.isAdded) return
+        val intent = Intent()
+            .setClassName(
+                "com.android.settings",
+                "org.expressiveos.settings.whatsnew.WhatsNewTourActivity",
+            )
+            .putExtra(
+                "org.expressiveos.settings.whatsnew.EXTRA_TOUR_MODE",
+                "replay",
+            )
+        runCatching { fragment.startActivity(intent) }
+            .onFailure { open(KEY_CHANGELOG) }
+    }
+
     private companion object {
+        const val KEY_CHANGELOG = "studio_changelog"
         const val KEY_WALLPAPER = "studio_wallpaper"
         const val KEY_FONTS = "studio_fonts"
         // ClockStyles' flag: the advice is shown once, from either page
