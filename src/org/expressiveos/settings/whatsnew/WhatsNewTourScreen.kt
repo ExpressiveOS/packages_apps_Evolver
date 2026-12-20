@@ -971,7 +971,7 @@ private val QS_PRESET_OPTIONS = listOf(
         id = 2,
         labelRes = R.string.eos_qs_preset_liquid_glass,
         activeCornerPercent = 36,
-        inactiveCornerPercent = 50,
+        inactiveCornerPercent = 36,
         fillStyle = "glass",
         iconShapeKey = "squircle",
         labelBelow = false,
@@ -979,8 +979,8 @@ private val QS_PRESET_OPTIONS = listOf(
     QsPresetOption(
         id = 3,
         labelRes = R.string.eos_qs_preset_bento,
-        activeCornerPercent = 29,
-        inactiveCornerPercent = 29,
+        activeCornerPercent = 24,
+        inactiveCornerPercent = 24,
         fillStyle = "tonal_container",
         iconShapeKey = "four_sided_cookie",
         labelBelow = false,
@@ -997,8 +997,8 @@ private val QS_PRESET_OPTIONS = listOf(
     QsPresetOption(
         id = 5,
         labelRes = R.string.eos_qs_preset_soft_tonal,
-        activeCornerPercent = 38,
-        inactiveCornerPercent = 50,
+        activeCornerPercent = 36,
+        inactiveCornerPercent = 36,
         fillStyle = "tonal_container",
         iconShapeKey = "seven_sided_cookie",
         labelBelow = false,
@@ -1179,7 +1179,7 @@ private fun MiniQsLivePreview(
                         Column(
                             modifier = Modifier
                                 .fillMaxSize()
-                                .padding(14.dp),
+                                .padding(horizontal = 16.dp, vertical = 14.dp),
                             verticalArrangement = Arrangement.SpaceBetween,
                         ) {
                             QsShapeIconBadge(
@@ -1411,8 +1411,12 @@ private fun MiniQsTileSurface(
     content: @Composable (contentInk: Color, badgeBg: Color, badgeInk: Color) -> Unit,
 ) {
     val scheme = MaterialTheme.colorScheme
-    val cornerPct = if (active) preset.activeCornerPercent else preset.inactiveCornerPercent
-    val shape = RoundedCornerShape(percent = cornerPct.coerceIn(0, 50))
+    val basePreviewTileHeight = 65.dp
+    val cornerPct = (if (active) preset.activeCornerPercent else preset.inactiveCornerPercent)
+        .coerceIn(0, 50)
+    val cornerDp = (basePreviewTileHeight * (cornerPct / 100f))
+        .coerceIn(0.dp, basePreviewTileHeight / 2f)
+    val shape = RoundedCornerShape(cornerDp)
 
     val (tileBg, borderStroke, contentInk, badgeBg, badgeInk) = when (preset.fillStyle) {
         "glass" -> {

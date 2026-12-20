@@ -371,68 +371,7 @@ class WhatsNewStateController @JvmOverloads constructor(
         }
 
         private fun presetDefaultsForStore(presetId: Int): EosQsStudioSync.PresetDefaults =
-            when (presetId) {
-                1 -> EosQsStudioSync.PresetDefaults(
-                    columnsOverride = null,
-                    tileHeightDp = 72,
-                    activeCornerPercent = 50,
-                    inactiveCornerPercent = 50,
-                    fillStyle = "solid_accent",
-                    iconShapeKey = "circle",
-                    labelMode = "below",
-                    customChrome = true,
-                )
-                2 -> EosQsStudioSync.PresetDefaults(
-                    columnsOverride = null,
-                    tileHeightDp = 72,
-                    activeCornerPercent = 36,
-                    inactiveCornerPercent = 50,
-                    fillStyle = "glass",
-                    iconShapeKey = "squircle",
-                    labelMode = "inside",
-                    customChrome = true,
-                )
-                3 -> EosQsStudioSync.PresetDefaults(
-                    columnsOverride = null,
-                    tileHeightDp = 76,
-                    activeCornerPercent = 29,
-                    inactiveCornerPercent = 29,
-                    fillStyle = "tonal_container",
-                    iconShapeKey = "four_sided_cookie",
-                    labelMode = "inside",
-                    customChrome = true,
-                )
-                4 -> EosQsStudioSync.PresetDefaults(
-                    columnsOverride = null,
-                    tileHeightDp = 70,
-                    activeCornerPercent = 22,
-                    inactiveCornerPercent = 22,
-                    fillStyle = "outline",
-                    iconShapeKey = "square",
-                    labelMode = "inside",
-                    customChrome = true,
-                )
-                5 -> EosQsStudioSync.PresetDefaults(
-                    columnsOverride = null,
-                    tileHeightDp = 74,
-                    activeCornerPercent = 38,
-                    inactiveCornerPercent = 50,
-                    fillStyle = "tonal_container",
-                    iconShapeKey = "seven_sided_cookie",
-                    labelMode = "inside",
-                    customChrome = true,
-                )
-                else -> EosQsStudioSync.PresetDefaults(
-                    columnsOverride = null,
-                    tileHeightDp = 72,
-                    activeCornerPercent = 33,
-                    inactiveCornerPercent = 50,
-                    fillStyle = "solid_accent",
-                    iconShapeKey = "circle",
-                    labelMode = "inside",
-                    customChrome = false,
-                )
-            }
+            EosQsStudioSync.defaultsForPreset(presetId)
     }
 
     private val initialSession: PureBlackSessionSnapshot =

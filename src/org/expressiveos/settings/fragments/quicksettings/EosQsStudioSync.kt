@@ -75,7 +75,7 @@ object EosQsStudioSync {
         val customChrome: Boolean,
     )
 
-    private fun defaultsForPreset(presetId: Int): PresetDefaults =
+    internal fun defaultsForPreset(presetId: Int): PresetDefaults =
         when (presetId) {
             PRESET_CLASSIC -> PresetDefaults(
                 columnsOverride = null,
@@ -91,7 +91,7 @@ object EosQsStudioSync {
                 columnsOverride = null,
                 tileHeightDp = 72,
                 activeCornerPercent = 36,
-                inactiveCornerPercent = 50,
+                inactiveCornerPercent = 36,
                 fillStyle = "glass",
                 iconShapeKey = "squircle",
                 labelMode = "inside",
@@ -100,8 +100,8 @@ object EosQsStudioSync {
             PRESET_BENTO -> PresetDefaults(
                 columnsOverride = null,
                 tileHeightDp = 76,
-                activeCornerPercent = 29,
-                inactiveCornerPercent = 29,
+                activeCornerPercent = 24,
+                inactiveCornerPercent = 24,
                 fillStyle = "tonal_container",
                 iconShapeKey = "four_sided_cookie",
                 labelMode = "inside",
@@ -120,8 +120,8 @@ object EosQsStudioSync {
             PRESET_SOFT_TONAL -> PresetDefaults(
                 columnsOverride = null,
                 tileHeightDp = 74,
-                activeCornerPercent = 38,
-                inactiveCornerPercent = 50,
+                activeCornerPercent = 36,
+                inactiveCornerPercent = 36,
                 fillStyle = "tonal_container",
                 iconShapeKey = "seven_sided_cookie",
                 labelMode = "inside",
