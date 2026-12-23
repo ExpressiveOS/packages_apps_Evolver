@@ -72,7 +72,6 @@ class ClockStyles : BasePreferenceFragment(R.xml.clock_styles),
             try {
                 val intent = Intent(Intent.ACTION_PICK, MediaStore.Images.Media.EXTERNAL_CONTENT_URI)
                 intent.type = "image/*"
-                intent.addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
                 startActivityForResult(intent, CUSTOM_IMAGE_REQUEST_CODE)
             } catch (e: Exception) {
                 Toast.makeText(
@@ -112,7 +111,7 @@ class ClockStyles : BasePreferenceFragment(R.xml.clock_styles),
                     context?.let { ctx ->
                         Toast.makeText(
                             ctx,
-                            R.string.quick_settings_header_image_error,
+                            R.string.custom_image_save_error,
                             Toast.LENGTH_SHORT
                         ).show()
                     }

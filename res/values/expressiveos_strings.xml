@@ -839,6 +839,7 @@
     <string name="quick_settings_header_image_title">Header image</string>
     <string name="quick_settings_header_image_summary">Select a background image for quick settings</string>
     <string name="quick_settings_header_image_error">Failed to save header image</string>
+    <string name="custom_image_save_error">Couldn\'t save image</string>
     <string name="quick_settings_header_daylight_pack_title">Image collection</string>
     <string name="quick_settings_header_shadow_title">Header image shadow</string>
     <string name="quick_settings_header_shadow_summary">Improve visibility on bright images</string>
