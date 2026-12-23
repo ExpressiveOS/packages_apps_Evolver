@@ -139,6 +139,14 @@ class WallpaperDepth : SettingsPreferenceFragment(), Preference.OnPreferenceChan
                         )
                     }
                     updateClearSubjectState()
+                } else {
+                    context?.let { ctx ->
+                        Toast.makeText(
+                            ctx,
+                            R.string.quick_settings_header_image_error,
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
                 }
             }
         }
@@ -148,6 +156,7 @@ class WallpaperDepth : SettingsPreferenceFragment(), Preference.OnPreferenceChan
         try {
             val intent = Intent(Intent.ACTION_PICK).apply {
                 setDataAndType(MediaStore.Images.Media.EXTERNAL_CONTENT_URI, "image/*")
+                addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
             }
             startActivityForResult(intent, REQUEST_PICK_IMAGE)
         } catch (e: Exception) {

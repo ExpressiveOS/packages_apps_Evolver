@@ -149,17 +149,47 @@ public class ImageUtils {
     }
 
     private static InputStream getInputStreamFromUri(Context context, Uri imgUri) throws IOException {
-        if (imgUri.toString().startsWith("content://com.google.android.apps.photos.contentprovider")) {
-            List<String> segments = imgUri.getPathSegments();
-            if (segments.size() > 2) {
-                String mediaUriString = URLDecoder.decode(segments.get(2), StandardCharsets.UTF_8.name());
-                Uri mediaUri = Uri.parse(mediaUriString);
-                return context.getContentResolver().openInputStream(mediaUri);
-            } else {
-                throw new FileNotFoundException("Failed to parse Google Photos content URI");
+        try {
+            InputStream direct = context.getContentResolver().openInputStream(imgUri);
+            if (direct != null) {
+                return direct;
             }
-        } else {
-            return context.getContentResolver().openInputStream(imgUri);
+        } catch (IOException | SecurityException directError) {
+            InputStream legacyPhotos = tryOpenLegacyGooglePhotosMediaUri(context, imgUri);
+            if (legacyPhotos != null) {
+                return legacyPhotos;
+            }
+            if (directError instanceof IOException) {
+                throw (IOException) directError;
+            }
+            throw new IOException("Unable to open picker URI: " + imgUri, directError);
+        }
+        InputStream legacyPhotos = tryOpenLegacyGooglePhotosMediaUri(context, imgUri);
+        if (legacyPhotos != null) {
+            return legacyPhotos;
+        }
+        return null;
+    }
+
+    private static InputStream tryOpenLegacyGooglePhotosMediaUri(Context context, Uri imgUri) {
+        if (!imgUri.toString().startsWith("content://com.google.android.apps.photos.contentprovider")) {
+            return null;
+        }
+        List<String> segments = imgUri.getPathSegments();
+        if (segments.size() <= 2) {
+            return null;
+        }
+        try {
+            String mediaUriString = URLDecoder.decode(
+                    segments.get(2), StandardCharsets.UTF_8.name());
+            Uri mediaUri = Uri.parse(mediaUriString);
+            if (!"content".equals(mediaUri.getScheme())) {
+                return null;
+            }
+            return context.getContentResolver().openInputStream(mediaUri);
+        } catch (Exception e) {
+            Log.w(TAG, "Legacy Google Photos segment fallback failed", e);
+            return null;
         }
     }
 
