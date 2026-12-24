@@ -107,6 +107,14 @@ class ClockStyles : BasePreferenceFragment(R.xml.clock_styles),
                         UserHandle.USER_CURRENT
                     )
                     mCustomImagePreference?.summary = savedImagePath
+                } else {
+                    context?.let { ctx ->
+                        Toast.makeText(
+                            ctx,
+                            R.string.custom_image_save_error,
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
                 }
             }
         }

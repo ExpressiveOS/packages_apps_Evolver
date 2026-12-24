@@ -139,6 +139,14 @@ class WallpaperDepth : SettingsPreferenceFragment(), Preference.OnPreferenceChan
                         )
                     }
                     updateClearSubjectState()
+                } else {
+                    context?.let { ctx ->
+                        Toast.makeText(
+                            ctx,
+                            R.string.custom_image_save_error,
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
                 }
             }
         }

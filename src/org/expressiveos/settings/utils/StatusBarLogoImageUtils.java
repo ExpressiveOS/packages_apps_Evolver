@@ -158,18 +158,50 @@ public class StatusBarLogoImageUtils {
         }
     }
 
-    /** Handles the Google Photos content URI quirk, same pattern as ImageUtils. */
+    /** Opens the picker URI directly first, with legacy Google Photos segment fallback. */
     private static InputStream openInputStream(Context context, Uri uri) throws IOException {
-        String uriStr = uri.toString();
-        if (uriStr.startsWith("content://com.google.android.apps.photos.contentprovider")) {
-            List<String> segments = uri.getPathSegments();
-            if (segments.size() > 2) {
-                String mediaUriString = URLDecoder.decode(segments.get(2), StandardCharsets.UTF_8.name());
-                return context.getContentResolver().openInputStream(Uri.parse(mediaUriString));
+        try {
+            InputStream direct = context.getContentResolver().openInputStream(uri);
+            if (direct != null) {
+                return direct;
             }
-            throw new FileNotFoundException("Cannot parse Google Photos URI: " + uriStr);
+        } catch (IOException | SecurityException directError) {
+            InputStream legacyPhotos = tryOpenLegacyGooglePhotosMediaUri(context, uri);
+            if (legacyPhotos != null) {
+                return legacyPhotos;
+            }
+            if (directError instanceof IOException) {
+                throw (IOException) directError;
+            }
+            throw new IOException("Unable to open logo picker URI: " + uri, directError);
         }
-        return context.getContentResolver().openInputStream(uri);
+        InputStream legacyPhotos = tryOpenLegacyGooglePhotosMediaUri(context, uri);
+        if (legacyPhotos != null) {
+            return legacyPhotos;
+        }
+        return null;
+    }
+
+    private static InputStream tryOpenLegacyGooglePhotosMediaUri(Context context, Uri uri) {
+        if (!uri.toString().startsWith("content://com.google.android.apps.photos.contentprovider")) {
+            return null;
+        }
+        List<String> segments = uri.getPathSegments();
+        if (segments.size() <= 2) {
+            return null;
+        }
+        try {
+            String mediaUriString = URLDecoder.decode(
+                    segments.get(2), StandardCharsets.UTF_8.name());
+            Uri mediaUri = Uri.parse(mediaUriString);
+            if (!"content".equals(mediaUri.getScheme())) {
+                return null;
+            }
+            return context.getContentResolver().openInputStream(mediaUri);
+        } catch (Exception e) {
+            Log.w(TAG, "Legacy Google Photos logo segment fallback failed", e);
+            return null;
+        }
     }
 
     /** Deletes previously saved logo PNG files while preserving the new one. */
