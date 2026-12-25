@@ -78,6 +78,23 @@
             android:max="12"
             settings:min="1" />
 
+        <!-- Double twist -->
+        <org.expressiveos.settings.preferences.SystemSettingSwitchPreference
+            android:key="twist_gestures_enabled"
+            android:title="@string/twist_gestures_title"
+            android:summary="@string/twist_gestures_summary"
+            android:defaultValue="false" />
+
+        <org.expressiveos.settings.preferences.SystemSettingPickerListPreference
+            android:key="twist_gestures_action"
+            android:title="@string/twist_gestures_action_title"
+            android:summary="%s"
+            android:dialogTitle="@string/twist_gestures_action_title"
+            android:entries="@array/hardware_keys_action_entries"
+            android:entryValues="@array/hardware_keys_action_values"
+            android:defaultValue="6"
+            android:dependency="twist_gestures_enabled" />
+
         <!-- Long press power for torch -->
         <org.expressiveos.settings.preferences.SystemSettingSwitchPreference
             android:key="torch_long_press_power_gesture"
