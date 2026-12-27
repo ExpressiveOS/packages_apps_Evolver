@@ -64,4 +64,19 @@
     <string name="eos_whats_new_summary_qs_vol_off">Volume slider off</string>
     <string name="eos_whats_new_summary_pie_on">On \u00b7 <xliff:g id="style" example="Frosted glass">%1$s</xliff:g> \u00b7 <xliff:g id="edges" example="Both edges">%2$s</xliff:g></string>
     <string name="eos_whats_new_summary_pie_off">Off \u00b7 Available anytime in Expressive Studio</string>
+
+    <!-- SystemUI restart fallback -->
+    <string name="systemui_restart_required_toast">Restart SystemUI to apply all changes</string>
+
+    <!-- Expressive Studio backup & restore -->
+    <string name="studio_backup_category_title">Backup &amp; restore</string>
+    <string name="studio_backup_export_title">Export Studio settings</string>
+    <string name="studio_backup_export_summary">Save Expressive Studio preferences to a JSON file</string>
+    <string name="studio_backup_import_title">Import Studio settings</string>
+    <string name="studio_backup_import_summary">Restore Expressive Studio preferences from a JSON file</string>
+    <string name="studio_backup_export_success">Exported <xliff:g id="count" example="24">%1$d</xliff:g> Expressive Studio settings</string>
+    <string name="studio_backup_export_failed">Failed to export Expressive Studio settings</string>
+    <string name="studio_backup_import_success">Restored <xliff:g id="count" example="24">%1$d</xliff:g> Expressive Studio settings</string>
+    <string name="studio_backup_import_success_with_skipped">Restored <xliff:g id="restored" example="24">%1$d</xliff:g> settings (<xliff:g id="skipped" example="2">%2$d</xliff:g> skipped)</string>
+    <string name="studio_backup_import_failed">Failed to import Expressive Studio settings</string>
 </resources>
