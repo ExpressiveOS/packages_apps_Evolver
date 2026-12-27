@@ -39,8 +39,12 @@ object SystemUtils {
     private val mainHandler = Handler(Looper.getMainLooper())
 
     @JvmStatic
-    fun showSystemUiRestartDialog(context: Context) {
-        val appContext = context.applicationContext
+    fun showSystemUiRestartDialog(context: Context?) {
+        if (context == null) {
+            Log.w(TAG, "Cannot show SystemUI restart dialog with a null Context")
+            return
+        }
+        val appContext = context.applicationContext ?: context
         val liveActivity = findLiveActivity(context)
         if (liveActivity == null) {
             Log.w(TAG, "Cannot show SystemUI restart dialog without a live Activity context")
@@ -63,8 +67,12 @@ object SystemUtils {
     }
 
     @JvmStatic
-    fun restartSystemUI(context: Context) {
-        val appContext = context.applicationContext
+    fun restartSystemUI(context: Context?) {
+        if (context == null) {
+            Log.w(TAG, "Cannot restart SystemUI with a null Context")
+            return
+        }
+        val appContext = context.applicationContext ?: context
         showToastOnMain(appContext, R.string.systemui_restart_process)
         mainHandler.postDelayed({
             Utils.restartSystemUI()
