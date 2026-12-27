@@ -109,6 +109,13 @@
             android:summary="@string/liquid_glass_summary"
             android:fragment="org.expressiveos.settings.fragments.themes.LiquidGlassSettingsFragment" />
 
+        <!-- Volume panel style -->
+        <Preference
+            android:key="volume_panel_style_settings"
+            android:title="@string/volume_panel_style_title"
+            android:summary="@string/volume_panel_style_summary"
+            android:fragment="org.expressiveos.settings.fragments.themes.VolumePanelStyleSettings" />
+
         <!-- Boot animation -->
         <Preference
             android:key="boot_animation"

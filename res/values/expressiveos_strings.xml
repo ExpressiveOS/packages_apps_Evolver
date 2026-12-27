@@ -1665,4 +1665,13 @@
     <string name="eos_qs_share_code_copied_toast">QS look code copied</string>
     <string name="eos_qs_share_code_applied_toast">QS look code applied</string>
     <string name="eos_qs_share_code_invalid_toast">Invalid QS look code</string>
+
+    <!-- Volume panel style -->
+    <string name="volume_panel_style_title">Volume panel style</string>
+    <string name="volume_panel_style_summary">Look of the volume panel</string>
+    <string name="volume_panel_style_stock">Stock</string>
+    <string name="volume_panel_style_expandable">Expandable</string>
+    <string name="volume_panel_style_oneui">One UI</string>
+    <string name="volume_panel_style_myui">MyUI</string>
+    <string name="volume_panel_style_coloros">ColorOS</string>
 </resources>

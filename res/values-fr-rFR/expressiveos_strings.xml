@@ -303,4 +303,13 @@
     <string name="systemui_restart_title">Redémarrage de SystemUi requis</string>
     <string name="systemui_restart_message">Pour que les changements prennent effet, SystemUi doit être redémarré. Redémarrer maintenant ?</string>
     <string name="systemui_restart_not_now">Plus tard</string>
+
+    <!-- Volume panel style -->
+    <string name="volume_panel_style_title">Style du panneau de volume</string>
+    <string name="volume_panel_style_summary">Apparence du panneau de volume</string>
+    <string name="volume_panel_style_stock">Par défaut</string>
+    <string name="volume_panel_style_expandable">Extensible</string>
+    <string name="volume_panel_style_oneui">One UI</string>
+    <string name="volume_panel_style_myui">MyUI</string>
+    <string name="volume_panel_style_coloros">ColorOS</string>
 </resources>
