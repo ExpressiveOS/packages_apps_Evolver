@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: ExpressiveOS
+     SPDX-FileCopyrightText: Evolution X / LineageOS / crDroid Crowdin contributors
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="holiday_themes_title">기념일 테마</string>
+    <string name="holiday_themes_auto_title">날짜별 자동 전환</string>
+    <string name="holiday_themes_status_on"><xliff:g id="holiday" example="Halloween">%1$s</xliff:g> 테마가 <xliff:g id="date" example="Oct 31">%2$s</xliff:g>까지 적용됩니다</string>
+    <string name="holiday_themes_status_on_now"><xliff:g id="holiday" example="Halloween">%1$s</xliff:g> 테마가 켜져 있습니다</string>
+    <string name="holiday_themes_status_trying"><xliff:g id="holiday" example="Christmas">%1$s</xliff:g> 체험 중</string>
+    <string name="holiday_themes_status_next">다음: <xliff:g id="holiday" example="Thanksgiving">%1$s</xliff:g>, <xliff:g id="date" example="Nov 23">%2$s</xliff:g></string>
+    <string name="holiday_themes_status_off">꺼짐</string>
+    <string name="holiday_themes_skip">올해 건너뛰기</string>
+    <string name="holiday_themes_unskip">올해 다시 켜기</string>
+    <string name="holiday_themes_parts_category">테마가 변경하는 항목</string>
+    <string name="holiday_themes_part_wallpaper_title">배경화면</string>
+    <string name="holiday_themes_part_wallpaper_summary">홈 화면 및 잠금 화면. Wallpaper Glymps가 켜져 있으면 변경하지 않습니다</string>
+    <string name="holiday_themes_part_colors_title">시스템 색상</string>
+    <string name="holiday_themes_part_colors_summary">기기 전반의 Material You 색상</string>
+    <string name="holiday_themes_part_lock_clock_title">잠금 화면 시계</string>
+    <string name="holiday_themes_part_lock_clock_summary">시계 색상만 변경되며 시계 스타일은 유지됩니다</string>
+    <string name="holiday_themes_part_qs_header_title">빠른 설정 헤더 이미지</string>
+    <string name="holiday_themes_part_qs_header_summary">빠른 설정 상단의 기념일 이미지</string>
+    <string name="holiday_themes_part_qs_header_held_off">기념일 기간 중 헤더 이미지를 껐기 때문에 꺼진 상태로 유지됩니다. 다시 켜려면 이 옵션을 껐다가 켜세요</string>
+    <string name="holiday_themes_part_boot_animation_title">부트 애니메이션</string>
+    <string name="holiday_themes_part_boot_animation_summary">기기가 시작될 때 ExpressiveOS 로고가 기념일 색상으로 표시됩니다. 다음 재시작부터 적용됩니다</string>
+    <string name="holiday_themes_part_icons_title">설정 아이콘</string>
+    <string name="holiday_themes_part_icons_summary">설정 메인 화면의 아이콘</string>
+    <string name="holiday_themes_part_look_title">Expressive Studio</string>
+    <string name="holiday_themes_part_look_summary">기념일 색상의 Studio 타일과 설정 상단 인사말</string>
+    <string name="holiday_themes_part_banner_title">ExpressiveOS 배너</string>
+    <string name="holiday_themes_part_banner_summary">휴대전화 정보, 업데이터, 설정 상단의 빛나는 워드마크와 이스터 에그 별 효과</string>
+    <string name="holiday_themes_try_category">테마 체험하기</string>
+    <string name="holiday_themes_stop_trying">체험 중지</string>
+    <string name="holiday_themes_footer">날짜별 자동 전환을 켜면 기념일 첫날 자정 이후 화면이 꺼져 있을 때 테마가 활성화됩니다. 기존 배경화면, 색상, 잠금 화면 시계 색상, 빠른 설정 헤더 이미지 및 부팅 애니메이션이 먼저 저장되고 기념일이 끝나면 복원됩니다. 기념일 중에 직접 변경한 항목은 그대로 유지됩니다.</string>
+    <string name="holiday_themes_status_title">상태</string>
+    <string name="holiday_themes_general_category">자동 스케줄</string>
+</resources>

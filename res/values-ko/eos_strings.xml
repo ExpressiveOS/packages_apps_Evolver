@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: ExpressiveOS
+     SPDX-FileCopyrightText: Evolution X / LineageOS / crDroid Crowdin contributors
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="liquid_glass_pure_black_paused_title">Pure Black 사용 중 일시 중지됨</string>
+    <string name="liquid_glass_pure_black_paused_summary">Pure Black 다크 테마는 표면을 트루 OLED 블랙으로 유지하며 반투명 유리 흐림 효과를 일시 중지합니다. 프로스트 또는 Liquid Glass를 활성화하려면 Pure Black을 끄세요.</string>
+    <string name="liquid_glass_disable_pure_black_action">Pure Black 끄기</string>
+    <string name="eos_whats_new_tour_title">ExpressiveOS의 새로운 기능</string>
+    <string name="eos_whats_new_intro_headline_update">이번 업데이트의 새로운 기능 <xliff:g id="build_version" example="2.0-20261213">%1$s</xliff:g></string>
+    <string name="eos_whats_new_intro_headline_clean">ExpressiveOS <xliff:g id="build_version" example="2.0-20261213">%1$s</xliff:g>에 오신 것을 환영합니다</string>
+    <string name="eos_whats_new_intro_subtitle">1분 안에 새로운 ExpressiveOS 인터페이스를 미리 보고 나만의 스타일로 꾸며보세요. 모든 선택은 즉시 적용되며 Expressive Studio에서 언제든 변경할 수 있습니다.</string>
+    <string name="eos_whats_new_view_changelog">전체 변경 로그 보기</string>
+    <string name="eos_whats_new_action_skip">건너뛰기</string>
+    <string name="eos_whats_new_action_continue">계속</string>
+    <string name="eos_whats_new_action_back">이전</string>
+    <string name="eos_whats_new_action_next">다음</string>
+    <string name="eos_whats_new_action_start">시작</string>
+    <string name="eos_whats_new_step_counter"><xliff:g id="total" example="3">%2$d</xliff:g>단계 중 <xliff:g id="current" example="1">%1$d</xliff:g>단계</string>
+    <string name="eos_whats_new_glass_title">프로스트 &amp; Liquid Glass</string>
+    <string name="eos_whats_new_glass_overview">빠른 설정, 알림, 대화상자 및 볼륨 패널 전반에 적용되는 새틴 반투명 질감, 방향성 미세 광택 테두리, 실시간 배경 흐림 효과.</string>
+    <string name="eos_whats_new_glass_description">불투명 표면, 차분한 프로스트 새틴 흐림 또는 미세 테두리 반사 굴절이 돋보이는 Liquid Glass 중에서 선택하세요. 카드를 드래그해 터치 빛 번짐을 테스트할 수 있습니다.</string>
+    <string name="eos_whats_new_glass_frosted_short">프로스트</string>
+    <string name="eos_whats_new_glass_frost_depth">프로스트 깊이</string>
+    <string name="eos_whats_new_glass_specular_rim">반사 테두리</string>
+    <string name="eos_whats_new_glass_pure_black_active_notice">Pure Black 다크 테마가 활성화되어 있습니다. 프로스트 또는 Liquid Glass를 선택하면 반투명 흐림 효과가 표시되도록 Pure Black이 자동으로 꺼집니다.</string>
+    <string name="eos_whats_new_glass_pure_black_cleared_notice">반투명 유리를 활성화하기 위해 Pure Black 다크 테마가 꺼졌습니다. 여기서 불투명으로 다시 전환하면 Pure Black이 복원됩니다.</string>
+    <string name="eos_whats_new_qs_title">빠른 설정 스타일 스튜디오</string>
+    <string name="eos_whats_new_qs_overview">Bento 쿠키 배지, Blueprint 와이어프레임, Liquid Glass를 포함한 6가지 엄선된 빠른 설정 타일 스타일과 선택형 인라인 볼륨 바를 제공합니다.</string>
+    <string name="eos_whats_new_qs_description">원하는 프리셋을 탭해 빠른 설정 창 스타일을 즉시 바꾸고, 미디어 볼륨 슬라이더를 빠른 설정에 바로 표시할지 선택하세요.</string>
+    <string name="eos_whats_new_qs_volume_toggle">빠른 설정의 볼륨 슬라이더</string>
+    <string name="eos_whats_new_qs_preview_bt">블루투스</string>
+    <string name="eos_whats_new_qs_preview_connected">연결됨</string>
+    <string name="eos_whats_new_qs_preview_torch">토치</string>
+    <string name="eos_whats_new_qs_preview_dnd">방해 금지</string>
+    <string name="eos_whats_new_pie_title">방사형 파이 컨트롤</string>
+    <string name="eos_whats_new_pie_overview">클래식 Material 3, 프로스트 글래스, 빛나는 네온 스타일을 지원하는 한 손 반원형 가장자리 탐색 기능입니다.</string>
+    <string name="eos_whats_new_pie_description">아래 방사형 부채꼴을 터치하거나 드래그해 실시간 슬라이스 강조 효과를 느껴보고, 가장자리 트리거를 바로 켤지 선택하세요.</string>
+    <string name="eos_whats_new_pie_enable_toggle">파이 컨트롤 사용</string>
+    <string name="eos_whats_new_pie_edges_left_short">왼쪽</string>
+    <string name="eos_whats_new_pie_edges_right_short">오른쪽</string>
+    <string name="eos_whats_new_pie_edges_both_short">양쪽 가장자리</string>
+    <string name="eos_whats_new_pie_touch_hint">슬라이스 탭 또는 드래그</string>
+    <string name="eos_whats_new_ready_eyebrow">ExpressiveOS에 오신 것을 환영합니다</string>
+    <string name="eos_whats_new_ready_headline_update">모든 준비가 끝났습니다</string>
+    <string name="eos_whats_new_ready_headline_clean">ExpressiveOS에 오신 것을 환영합니다</string>
+    <string name="eos_whats_new_ready_subtitle">맞춤 설정한 스타일이 지금 바로 적용되었습니다. 설정 \u2192 Expressive Studio에서 언제든 세부 항목을 조정할 수 있습니다.</string>
+    <string name="eos_whats_new_summary_glass_active"><xliff:g id="mode" example="Liquid glass">%1$s</xliff:g> \u00b7 <xliff:g id="blur" example="65">%2$d</xliff:g>%% 프로스트 \u00b7 <xliff:g id="rim" example="55">%3$d</xliff:g>%% 테두리</string>
+    <string name="eos_whats_new_summary_qs"><xliff:g id="preset" example="Bento">%1$s</xliff:g> \u00b7 <xliff:g id="volume" example="Volume slider on">%2$s</xliff:g></string>
+    <string name="eos_whats_new_summary_qs_vol_on">볼륨 슬라이더 켜짐</string>
+    <string name="eos_whats_new_summary_qs_vol_off">볼륨 슬라이더 꺼짐</string>
+    <string name="eos_whats_new_summary_pie_on">켜짐 \u00b7 <xliff:g id="style" example="Frosted glass">%1$s</xliff:g> \u00b7 <xliff:g id="edges" example="Both edges">%2$s</xliff:g></string>
+    <string name="eos_whats_new_summary_pie_off">꺼짐 \u00b7 Expressive Studio에서 언제든 사용 가능</string>
+    <string name="systemui_restart_required_toast">모든 변경 사항을 적용하려면 SystemUI를 재시작하세요</string>
+    <string name="studio_backup_category_title">백업 및 복원</string>
+    <string name="studio_backup_export_title">Studio 설정 내보내기</string>
+    <string name="studio_backup_export_summary">Expressive Studio 설정을 JSON 파일로 저장</string>
+    <string name="studio_backup_import_title">Studio 설정 가져오기</string>
+    <string name="studio_backup_import_summary">JSON 파일에서 Expressive Studio 설정 복원</string>
+    <string name="studio_backup_export_success">Expressive Studio 설정 <xliff:g id="count" example="24">%1$d</xliff:g>개를 내보냈습니다</string>
+    <string name="studio_backup_export_failed">Expressive Studio 설정을 내보내지 못했습니다</string>
+    <string name="studio_backup_import_success">Expressive Studio 설정 <xliff:g id="count" example="24">%1$d</xliff:g>개를 복원했습니다</string>
+    <string name="studio_backup_import_success_with_skipped">설정 <xliff:g id="restored" example="24">%1$d</xliff:g>개 복원됨 (<xliff:g id="skipped" example="2">%2$d</xliff:g>개 건너뜀)</string>
+    <string name="studio_backup_import_failed">Expressive Studio 설정을 가져오지 못했습니다</string>
+</resources>

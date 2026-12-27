@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: ExpressiveOS
+     SPDX-FileCopyrightText: Evolution X / LineageOS / crDroid Crowdin contributors
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="liquid_glass_pure_black_paused_title">En pause lorsque Noir pur est activé</string>
+    <string name="liquid_glass_pure_black_paused_summary">Le thème sombre Noir pur conserve des surfaces en vrai noir OLED et met en pause le flou de verre translucide. Désactivez Noir pur pour activer le verre givré ou Liquid Glass.</string>
+    <string name="liquid_glass_disable_pure_black_action">Désactiver Noir pur</string>
+    <string name="eos_whats_new_tour_title">Nouveautés d\'ExpressiveOS</string>
+    <string name="eos_whats_new_intro_headline_update">Voici les nouveautés de cette mise à jour <xliff:g id="build_version" example="2.0-20261213">%1$s</xliff:g></string>
+    <string name="eos_whats_new_intro_headline_clean">Bienvenue dans ExpressiveOS <xliff:g id="build_version" example="2.0-20261213">%1$s</xliff:g></string>
+    <string name="eos_whats_new_intro_subtitle">Prévisualisez et personnalisez vos nouvelles surfaces ExpressiveOS en moins d\'une minute. Chaque choix s\'applique en direct et reste modifiable à tout moment dans Expressive Studio.</string>
+    <string name="eos_whats_new_view_changelog">Voir le journal complet des modifications</string>
+    <string name="eos_whats_new_action_skip">Ignorer</string>
+    <string name="eos_whats_new_action_continue">Continuer</string>
+    <string name="eos_whats_new_action_back">Précédent</string>
+    <string name="eos_whats_new_action_next">Suivant</string>
+    <string name="eos_whats_new_action_start">Commencer</string>
+    <string name="eos_whats_new_step_counter">Étape <xliff:g id="current" example="1">%1$d</xliff:g> sur <xliff:g id="total" example="3">%2$d</xliff:g></string>
+    <string name="eos_whats_new_glass_title">Verre givré et Liquid Glass</string>
+    <string name="eos_whats_new_glass_overview">Translucidité satinée, reflets lumineux directionnels ultra-fins et flou d\'arrière-plan en temps réel dans les paramètres rapides, notifications, boîtes de dialogue et le panneau de volume.</string>
+    <string name="eos_whats_new_glass_description">Choisissez des surfaces opaques, un flou satiné givré apaisant ou Liquid Glass avec une subtile réfraction spéculaire sur les bords. Faites glisser votre doigt sur la carte pour tester le halo lumineux tactile.</string>
+    <string name="eos_whats_new_glass_frosted_short">Givré</string>
+    <string name="eos_whats_new_glass_frost_depth">Intensité du givre</string>
+    <string name="eos_whats_new_glass_specular_rim">Bord spéculaire</string>
+    <string name="eos_whats_new_glass_pure_black_active_notice">Le thème sombre Noir pur est activé. Sélectionner Givré ou Liquid Glass désactive automatiquement Noir pur afin d\'afficher le flou translucide.</string>
+    <string name="eos_whats_new_glass_pure_black_cleared_notice">Le thème sombre Noir pur a été désactivé pour activer le verre translucide. Revenez sur Opaque ici pour restaurer Noir pur.</string>
+    <string name="eos_whats_new_qs_title">Studio d\'apparence des paramètres rapides</string>
+    <string name="eos_whats_new_qs_overview">Six styles de tuiles soigneusement conçus — dont les badges Bento, le style filaire Blueprint et Liquid Glass — plus un curseur de volume intégré en option.</string>
+    <string name="eos_whats_new_qs_description">Appuyez sur un préréglage pour relooker immédiatement le panneau des paramètres rapides et choisissez d\'y afficher ou non un curseur de volume multimédia.</string>
+    <string name="eos_whats_new_qs_volume_toggle">Curseur de volume dans les paramètres rapides</string>
+    <string name="eos_whats_new_qs_preview_bt">Bluetooth</string>
+    <string name="eos_whats_new_qs_preview_connected">Connecté</string>
+    <string name="eos_whats_new_qs_preview_torch">Lampe torche</string>
+    <string name="eos_whats_new_qs_preview_dnd">Ne pas déranger</string>
+    <string name="eos_whats_new_pie_title">Commandes radiales Pie</string>
+    <string name="eos_whats_new_pie_overview">Navigation semi-circulaire à une main depuis les bords de l\'écran avec les styles Material 3 classique, Verre givré et Néon lumineux.</string>
+    <string name="eos_whats_new_pie_description">Touchez ou faites glisser votre doigt sur l\'éventail radial ci-dessous pour tester la mise en surbrillance en direct, puis choisissez d\'activer immédiatement les zones de bord.</string>
+    <string name="eos_whats_new_pie_enable_toggle">Utiliser les commandes Pie</string>
+    <string name="eos_whats_new_pie_edges_left_short">Côté gauche</string>
+    <string name="eos_whats_new_pie_edges_right_short">Côté droit</string>
+    <string name="eos_whats_new_pie_edges_both_short">Les deux bords</string>
+    <string name="eos_whats_new_pie_touch_hint">Appuyez ou glissez sur les tranches</string>
+    <string name="eos_whats_new_ready_eyebrow">Bienvenue dans ExpressiveOS</string>
+    <string name="eos_whats_new_ready_headline_update">Tout est prêt</string>
+    <string name="eos_whats_new_ready_headline_clean">Bienvenue dans ExpressiveOS</string>
+    <string name="eos_whats_new_ready_subtitle">Votre apparence personnalisée est déjà active. Vous pouvez affiner chaque détail à tout moment dans Paramètres \u2192 Expressive Studio.</string>
+    <string name="eos_whats_new_summary_glass_active"><xliff:g id="mode" example="Liquid glass">%1$s</xliff:g> \u00b7 <xliff:g id="blur" example="65">%2$d</xliff:g>%% givre \u00b7 <xliff:g id="rim" example="55">%3$d</xliff:g>%% bord</string>
+    <string name="eos_whats_new_summary_qs"><xliff:g id="preset" example="Bento">%1$s</xliff:g> \u00b7 <xliff:g id="volume" example="Volume slider on">%2$s</xliff:g></string>
+    <string name="eos_whats_new_summary_qs_vol_on">Curseur de volume activé</string>
+    <string name="eos_whats_new_summary_qs_vol_off">Curseur de volume désactivé</string>
+    <string name="eos_whats_new_summary_pie_on">Activé \u00b7 <xliff:g id="style" example="Frosted glass">%1$s</xliff:g> \u00b7 <xliff:g id="edges" example="Both edges">%2$s</xliff:g></string>
+    <string name="eos_whats_new_summary_pie_off">Désactivé \u00b7 Disponible à tout moment dans Expressive Studio</string>
+    <string name="systemui_restart_required_toast">Redémarrez SystemUI pour appliquer toutes les modifications</string>
+    <string name="studio_backup_category_title">Sauvegarde et restauration</string>
+    <string name="studio_backup_export_title">Exporter les paramètres Studio</string>
+    <string name="studio_backup_export_summary">Enregistrer les préférences d\'Expressive Studio dans un fichier JSON</string>
+    <string name="studio_backup_import_title">Importer les paramètres Studio</string>
+    <string name="studio_backup_import_summary">Restaurer les préférences d\'Expressive Studio depuis un fichier JSON</string>
+    <string name="studio_backup_export_success"><xliff:g id="count" example="24">%1$d</xliff:g> paramètres Expressive Studio exportés</string>
+    <string name="studio_backup_export_failed">Échec de l\'exportation des paramètres Expressive Studio</string>
+    <string name="studio_backup_import_success"><xliff:g id="count" example="24">%1$d</xliff:g> paramètres Expressive Studio restaurés</string>
+    <string name="studio_backup_import_success_with_skipped"><xliff:g id="restored" example="24">%1$d</xliff:g> paramètres restaurés (<xliff:g id="skipped" example="2">%2$d</xliff:g> ignorés)</string>
+    <string name="studio_backup_import_failed">Échec de l\'importation des paramètres Expressive Studio</string>
+</resources>

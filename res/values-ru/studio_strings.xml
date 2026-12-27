@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: ExpressiveOS
+     SPDX-FileCopyrightText: Evolution X / LineageOS / crDroid Crowdin contributors
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="studio_wallpaper_summary">Главный экран и экран блокировки</string>
+    <string name="studio_colors_title">Цвета</string>
+    <string name="studio_colors_summary">Ваша палитра Monet</string>
+    <string name="studio_fonts_title">Шрифты</string>
+    <string name="studio_fonts_summary">Шрифт и стиль эмодзи</string>
+    <string name="studio_clock_using">Используется: <xliff:g id="clock_name" example="Default Clock">%1$s</xliff:g></string>
+    <string name="studio_whats_new_title">Что нового в ExpressiveOS</string>
+    <string name="studio_lock_clock_face">Циферблат часов</string>
+    <string name="studio_lock_browse_clocks">Обзор часов</string>
+    <string name="launcher_switch_category">Главный экран</string>
+    <string name="launcher_switch_title">Лаунчер</string>
+    <string name="launcher_switch_dialog_title">Переключить лаунчер?</string>
+    <string name="launcher_switch_dialog_pixel">Pixel Launcher станет вашим главным экраном и меню недавних приложений. Телефон перезагрузится для переключения. Раскладка Expressive Launcher сохранится на случай возврата.</string>
+    <string name="launcher_switch_dialog_expressive">Expressive Launcher снова станет вашим главным экраном и меню недавних приложений. Телефон перезагрузится для переключения.</string>
+    <string name="launcher_switch_restart">Перезагрузить</string>
+    <string name="launcher_switch_failed">Не удалось переключить лаунчер. Изменения не внесены.</string>
+</resources>

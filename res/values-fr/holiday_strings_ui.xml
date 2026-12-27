@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: ExpressiveOS
+     SPDX-FileCopyrightText: Evolution X / LineageOS / crDroid Crowdin contributors
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="holiday_themes_title">Thèmes de fêtes</string>
+    <string name="holiday_themes_auto_title">Activer selon la date</string>
+    <string name="holiday_themes_status_on">Le thème <xliff:g id="holiday" example="Halloween">%1$s</xliff:g> est activé jusqu\'au <xliff:g id="date" example="Oct 31">%2$s</xliff:g></string>
+    <string name="holiday_themes_status_on_now">Le thème <xliff:g id="holiday" example="Halloween">%1$s</xliff:g> est activé</string>
+    <string name="holiday_themes_status_trying">Aperçu de <xliff:g id="holiday" example="Christmas">%1$s</xliff:g></string>
+    <string name="holiday_themes_status_next">Prochain : <xliff:g id="holiday" example="Thanksgiving">%1$s</xliff:g>, <xliff:g id="date" example="Nov 23">%2$s</xliff:g></string>
+    <string name="holiday_themes_status_off">Désactivé</string>
+    <string name="holiday_themes_skip">Ignorer cette année</string>
+    <string name="holiday_themes_unskip">Réactiver cette année</string>
+    <string name="holiday_themes_parts_category">Éléments modifiés par un thème</string>
+    <string name="holiday_themes_part_wallpaper_title">Fond d\'écran</string>
+    <string name="holiday_themes_part_wallpaper_summary">Écran d\'accueil et de verrouillage. Laissé intact lorsque Wallpaper Glymps est activé</string>
+    <string name="holiday_themes_part_colors_title">Couleurs du système</string>
+    <string name="holiday_themes_part_colors_summary">Couleurs Material You dans tout le téléphone</string>
+    <string name="holiday_themes_part_lock_clock_title">Horloge de l\'écran de verrouillage</string>
+    <string name="holiday_themes_part_lock_clock_summary">La couleur de l\'horloge. Votre style de cadran reste inchangé</string>
+    <string name="holiday_themes_part_qs_header_title">Image des paramètres rapides</string>
+    <string name="holiday_themes_part_qs_header_summary">Une image festive en haut des paramètres rapides</string>
+    <string name="holiday_themes_part_qs_header_held_off">Laissé désactivé car vous avez désactivé l\'image d\'en-tête pendant une fête. Désactivez puis réactivez cette option pour la rétablir</string>
+    <string name="holiday_themes_part_boot_animation_title">Animation de démarrage</string>
+    <string name="holiday_themes_part_boot_animation_summary">Le logo ExpressiveOS aux couleurs de la fête au démarrage du téléphone. S\'affiche dès le prochain redémarrage</string>
+    <string name="holiday_themes_part_icons_title">Icônes des paramètres</string>
+    <string name="holiday_themes_part_icons_summary">Les icônes sur la page principale des Paramètres</string>
+    <string name="holiday_themes_part_look_title">Expressive Studio</string>
+    <string name="holiday_themes_part_look_summary">Les tuiles de Studio aux couleurs de la fête et un message de vœux en haut des Paramètres</string>
+    <string name="holiday_themes_part_banner_title">Bannière ExpressiveOS</string>
+    <string name="holiday_themes_part_banner_summary">Le logo lumineux dans À propos, l\'outil de mise à jour et en haut des Paramètres, ainsi que les étoiles de l\'easter egg</string>
+    <string name="holiday_themes_try_category">Essayer un thème</string>
+    <string name="holiday_themes_stop_trying">Arrêter l\'aperçu</string>
+    <string name="holiday_themes_footer">Lorsque l\'option « Activer selon la date » est activée, les thèmes se déclenchent après minuit le premier jour de la fête lorsque l\'écran est éteint. Votre fond d\'écran, vos couleurs, la couleur de l\'horloge de l\'écran de verrouillage, l\'image des paramètres rapides et l\'animation de démarrage sont d\'abord sauvegardés, puis restaurés à la fin de la fête. Si vous modifiez un élément pendant une fête, votre choix est conservé.</string>
+    <string name="holiday_themes_status_title">État</string>
+    <string name="holiday_themes_general_category">Planification automatique</string>
+</resources>

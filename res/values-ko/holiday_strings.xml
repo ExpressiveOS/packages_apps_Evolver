@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: ExpressiveOS
+     SPDX-FileCopyrightText: Evolution X / LineageOS / crDroid Crowdin contributors
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="holiday_thanksgiving">추수감사절</string>
+    <string name="holiday_christmas">크리스마스</string>
+    <string name="holiday_newyear">새해</string>
+    <string name="holiday_valentines">밸런타인데이</string>
+    <string name="holiday_stpatricks">성 패트릭의 날</string>
+    <string name="holiday_easter">부활절</string>
+    <string name="holiday_july4">미국 독립기념일</string>
+    <string name="holiday_halloween">할로윈</string>
+    <string name="holiday_greeting_thanksgiving">행복한 추수감사절 보내세요</string>
+    <string name="holiday_greeting_christmas">메리 크리스마스</string>
+    <string name="holiday_greeting_newyear">새해 복 많이 받으세요</string>
+    <string name="holiday_greeting_valentines">해피 밸런타인데이</string>
+    <string name="holiday_greeting_stpatricks">해피 성 패트릭 데이</string>
+    <string name="holiday_greeting_easter">행복한 부활절 보내세요</string>
+    <string name="holiday_greeting_july4">미국 독립기념일 축하합니다</string>
+    <string name="holiday_greeting_halloween">해피 할로윈</string>
+</resources>

@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: ExpressiveOS
+     SPDX-FileCopyrightText: Evolution X / LineageOS / crDroid Crowdin contributors
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="holiday_notification_channel">기념일 테마</string>
+    <string name="holiday_notification_on_title"><xliff:g id="holiday" example="Halloween">%1$s</xliff:g> 테마 켜짐</string>
+    <string name="holiday_notification_on_text"><xliff:g id="date" example="Oct 31">%1$s</xliff:g>까지 적용됩니다. 종료 후 원래 배경화면과 색상으로 돌아갑니다.</string>
+    <string name="holiday_notification_skip">올해 건너뛰기</string>
+</resources>

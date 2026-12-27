@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: ExpressiveOS
+     SPDX-FileCopyrightText: Evolution X / LineageOS / crDroid Crowdin contributors
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="studio_wallpaper_summary">Écran d\'accueil et de verrouillage</string>
+    <string name="studio_colors_title">Couleurs</string>
+    <string name="studio_colors_summary">Votre palette Monet</string>
+    <string name="studio_fonts_title">Polices</string>
+    <string name="studio_fonts_summary">Style de police et d\'émojis</string>
+    <string name="studio_clock_using">Actuellement : <xliff:g id="clock_name" example="Default Clock">%1$s</xliff:g></string>
+    <string name="studio_whats_new_title">Nouveautés d\'ExpressiveOS</string>
+    <string name="studio_lock_clock_face">Cadran d\'horloge</string>
+    <string name="studio_lock_browse_clocks">Parcourir les horloges</string>
+    <string name="launcher_switch_category">Écran d\'accueil</string>
+    <string name="launcher_switch_title">Lanceur</string>
+    <string name="launcher_switch_dialog_title">Changer de lanceur ?</string>
+    <string name="launcher_switch_dialog_pixel">Pixel Launcher devient votre écran d\'accueil et vos applications récentes. Votre téléphone redémarre pour effectuer le changement. Votre disposition Expressive Launcher est conservée si vous revenez en arrière.</string>
+    <string name="launcher_switch_dialog_expressive">Expressive Launcher redevient votre écran d\'accueil et vos applications récentes. Votre téléphone redémarre pour effectuer le changement.</string>
+    <string name="launcher_switch_restart">Redémarrer</string>
+    <string name="launcher_switch_failed">Impossible de changer de lanceur. Aucune modification n\'a été apportée.</string>
+</resources>

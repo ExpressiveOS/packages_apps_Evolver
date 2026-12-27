@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: ExpressiveOS
+     SPDX-FileCopyrightText: Evolution X / LineageOS / crDroid Crowdin contributors
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="holiday_thanksgiving">Thanksgiving</string>
+    <string name="holiday_christmas">Noël</string>
+    <string name="holiday_newyear">Nouvel An</string>
+    <string name="holiday_valentines">Saint-Valentin</string>
+    <string name="holiday_stpatricks">Saint-Patrick</string>
+    <string name="holiday_easter">Pâques</string>
+    <string name="holiday_july4">4 juillet</string>
+    <string name="holiday_halloween">Halloween</string>
+    <string name="holiday_greeting_thanksgiving">Joyeux Thanksgiving</string>
+    <string name="holiday_greeting_christmas">Joyeux Noël</string>
+    <string name="holiday_greeting_newyear">Bonne année</string>
+    <string name="holiday_greeting_valentines">Joyeuse Saint-Valentin</string>
+    <string name="holiday_greeting_stpatricks">Joyeuse Saint-Patrick</string>
+    <string name="holiday_greeting_easter">Joyeuses Pâques</string>
+    <string name="holiday_greeting_july4">Joyeux 4 juillet</string>
+    <string name="holiday_greeting_halloween">Joyeux Halloween</string>
+</resources>

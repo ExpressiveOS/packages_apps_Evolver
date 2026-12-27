@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: ExpressiveOS
+     SPDX-FileCopyrightText: Evolution X / LineageOS / crDroid Crowdin contributors
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="studio_wallpaper_summary">홈 화면 및 잠금 화면</string>
+    <string name="studio_colors_title">색상</string>
+    <string name="studio_colors_summary">나만의 Monet 팔레트</string>
+    <string name="studio_fonts_title">폰트</string>
+    <string name="studio_fonts_summary">글꼴 및 이모지 스타일</string>
+    <string name="studio_clock_using"><xliff:g id="clock_name" example="Default Clock">%1$s</xliff:g> 사용 중</string>
+    <string name="studio_whats_new_title">ExpressiveOS의 새로운 기능</string>
+    <string name="studio_lock_clock_face">시계 스타일</string>
+    <string name="studio_lock_browse_clocks">시계 둘러보기</string>
+    <string name="launcher_switch_category">홈 화면</string>
+    <string name="launcher_switch_title">런처</string>
+    <string name="launcher_switch_dialog_title">런처를 전환할까요?</string>
+    <string name="launcher_switch_dialog_pixel">Pixel Launcher가 홈 화면과 최근 앱 화면으로 설정됩니다. 전환을 위해 휴대전화가 재시작됩니다. Expressive Launcher 레이아웃은 다시 전환할 때를 위해 유지됩니다.</string>
+    <string name="launcher_switch_dialog_expressive">Expressive Launcher가 다시 홈 화면과 최근 앱 화면으로 설정됩니다. 전환을 위해 휴대전화가 재시작됩니다.</string>
+    <string name="launcher_switch_restart">재시작</string>
+    <string name="launcher_switch_failed">런처를 전환할 수 없습니다. 변경된 사항이 없습니다.</string>
+</resources>
