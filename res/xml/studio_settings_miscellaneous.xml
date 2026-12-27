@@ -162,6 +162,24 @@
     </PreferenceCategory>
 
     <PreferenceCategory
+        android:key="miscellaneous_backup_category"
+        android:title="@string/studio_backup_category_title">
+
+        <Preference
+            android:key="studio_backup_export"
+            android:title="@string/studio_backup_export_title"
+            android:summary="@string/studio_backup_export_summary"
+            android:persistent="false" />
+
+        <Preference
+            android:key="studio_backup_import"
+            android:title="@string/studio_backup_import_title"
+            android:summary="@string/studio_backup_import_summary"
+            android:persistent="false" />
+
+    </PreferenceCategory>
+
+    <PreferenceCategory
         android:key="miscellaneous_developer_options_category"
         android:title="@string/miscellaneous_developer_options_category">
 

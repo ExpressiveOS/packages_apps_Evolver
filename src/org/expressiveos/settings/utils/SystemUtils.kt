@@ -2,6 +2,7 @@
  * SPDX-FileCopyrightText: Evolution X
  * Copyright (C) 2025 crDroid Android Project
  * Copyright (C) 2023-2024 the risingOS Android Project
+ * SPDX-FileCopyrightText: 2026 The ExpressiveOS Project
  *
  * SPDX-License-Identifier: Apache-2.0
  *
@@ -19,53 +20,76 @@
  */
 package org.expressiveos.settings.utils
 
+import android.app.Activity
 import android.content.Context
+import android.content.ContextWrapper
 import android.os.Handler
 import android.os.Looper
+import android.util.Log
 import android.widget.Toast
 
-import com.google.android.material.dialog.MaterialAlertDialogBuilder
-
-import com.android.settings.R
 import com.android.internal.util.expressiveos.Utils
+import com.android.settings.R
 
 import org.expressiveos.settings.preferences.showChoiceDialog
 
 object SystemUtils {
 
+    private const val TAG = "SystemUtils"
+    private val mainHandler = Handler(Looper.getMainLooper())
+
     @JvmStatic
     fun showSystemUiRestartDialog(context: Context) {
-        val shown = context.showChoiceDialog(
-            title = context.getString(R.string.systemui_restart_title),
-            message = context.getString(R.string.systemui_restart_message),
-            confirmText = context.getString(R.string.action_yes),
-            laterText = context.getString(R.string.systemui_restart_not_now),
-            onConfirm = { restartSystemUI(context) },
+        val appContext = context.applicationContext
+        val liveActivity = findLiveActivity(context)
+        if (liveActivity == null) {
+            Log.w(TAG, "Cannot show SystemUI restart dialog without a live Activity context")
+            showToastOnMain(appContext, R.string.systemui_restart_required_toast)
+            return
+        }
+
+        val shown = liveActivity.showChoiceDialog(
+            title = liveActivity.getString(R.string.systemui_restart_title),
+            message = liveActivity.getString(R.string.systemui_restart_message),
+            confirmText = liveActivity.getString(R.string.action_yes),
+            laterText = liveActivity.getString(R.string.systemui_restart_not_now),
+            onConfirm = { restartSystemUI(appContext) },
             onLater = {},
         )
-        if (shown != null) return
-
-        // No activity behind the context, so there is no window to host the Compose dialog.
-        MaterialAlertDialogBuilder(context)
-            .setTitle(R.string.systemui_restart_title)
-            .setMessage(R.string.systemui_restart_message)
-            .setPositiveButton(R.string.action_yes) { _, _ ->
-                restartSystemUI(context)
-            }
-            .setNegativeButton(R.string.systemui_restart_not_now, null)
-            .show()
+        if (shown == null) {
+            Log.w(TAG, "Unable to attach SystemUI restart dialog to activity window")
+            showToastOnMain(appContext, R.string.systemui_restart_required_toast)
+        }
     }
 
     @JvmStatic
     fun restartSystemUI(context: Context) {
-        Toast.makeText(
-            context,
-            R.string.systemui_restart_process,
-            Toast.LENGTH_LONG
-        ).show()
-
-        Handler(Looper.getMainLooper()).postDelayed({
+        val appContext = context.applicationContext
+        showToastOnMain(appContext, R.string.systemui_restart_process)
+        mainHandler.postDelayed({
             Utils.restartSystemUI()
         }, 2000) // 2-second delay
+    }
+
+    private fun findLiveActivity(context: Context): Activity? {
+        var current: Context? = context
+        while (current is ContextWrapper) {
+            if (current is Activity) {
+                return if (!current.isFinishing && !current.isDestroyed) current else null
+            }
+            current = current.baseContext
+        }
+        return null
+    }
+
+    private fun showToastOnMain(appContext: Context, messageResId: Int) {
+        val show = {
+            Toast.makeText(appContext, messageResId, Toast.LENGTH_LONG).show()
+        }
+        if (Looper.myLooper() == Looper.getMainLooper()) {
+            show()
+        } else {
+            mainHandler.post(show)
+        }
     }
 }

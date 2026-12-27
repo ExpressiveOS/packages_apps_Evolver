@@ -9,10 +9,16 @@ import android.app.Activity;
 import android.content.ContentResolver;
 import android.content.Context;
 import android.content.res.Resources;
+import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.UserHandle;
 import android.provider.Settings;
+import android.widget.Toast;
 
+import androidx.activity.result.ActivityResultLauncher;
+import androidx.activity.result.contract.ActivityResultContracts;
 import androidx.preference.ListPreference;
 import androidx.preference.Preference;
 import androidx.preference.Preference.OnPreferenceChangeListener;
@@ -28,10 +34,14 @@ import com.android.settings.SettingsPreferenceFragment;
 import com.android.settingslib.search.SearchIndexable;
 
 import java.util.List;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
 
 import org.expressiveos.settings.preferences.CustomSeekBarPreference;
 import org.expressiveos.settings.preferences.SystemSettingSwitchPreference;
 import org.expressiveos.settings.utils.PreferenceUtils;
+import org.expressiveos.settings.utils.StudioBackupManager;
+import org.expressiveos.settings.utils.SystemUtils;
 
 @SearchIndexable
 public class Miscellaneous extends SettingsPreferenceFragment implements
@@ -45,11 +55,30 @@ public class Miscellaneous extends SettingsPreferenceFragment implements
     private static final String FLASHLIGHT_CALL_PREF = "flashlight_on_call";
     private static final String FLASHLIGHT_DND_PREF = "flashlight_on_call_ignore_dnd";
     private static final String FLASHLIGHT_RATE_PREF = "flashlight_on_call_rate";
+    private static final String KEY_STUDIO_BACKUP_EXPORT = "studio_backup_export";
+    private static final String KEY_STUDIO_BACKUP_IMPORT = "studio_backup_import";
 
     private ListPreference mThreeFingersSwipeAction;
     private ListPreference mFlashOnCall;
     private SwitchPreferenceCompat mFlashOnCallIgnoreDND;
     private CustomSeekBarPreference mFlashOnCallRate;
+
+    private final Handler mMainHandler = new Handler(Looper.getMainLooper());
+    private final ExecutorService mBackupExecutor = Executors.newSingleThreadExecutor(r -> {
+        Thread t = new Thread(r, "EosStudioBackup");
+        t.setDaemon(true);
+        return t;
+    });
+
+    private final ActivityResultLauncher<String> mExportBackupLauncher =
+            registerForActivityResult(
+                    new ActivityResultContracts.CreateDocument("application/json"),
+                    this::handleExportBackupUri);
+
+    private final ActivityResultLauncher<String[]> mImportBackupLauncher =
+            registerForActivityResult(
+                    new ActivityResultContracts.OpenDocument(),
+                    this::handleImportBackupUri);
 
     @Override
     public void onCreate(Bundle savedInstanceState) {
@@ -152,9 +181,102 @@ public class Miscellaneous extends SettingsPreferenceFragment implements
     }
 
     @Override
+    public boolean onPreferenceTreeClick(Preference preference) {
+        final String key = preference.getKey();
+        if (KEY_STUDIO_BACKUP_EXPORT.equals(key)) {
+            mExportBackupLauncher.launch(StudioBackupManager.suggestedBackupFileName());
+            return true;
+        } else if (KEY_STUDIO_BACKUP_IMPORT.equals(key)) {
+            mImportBackupLauncher.launch(new String[] {
+                    "application/json",
+                    "text/plain",
+                    "application/octet-stream"
+            });
+            return true;
+        }
+        return super.onPreferenceTreeClick(preference);
+    }
+
+    private void handleExportBackupUri(Uri uri) {
+        if (uri == null) return;
+        Context host = getContext();
+        if (host == null) return;
+        final Context appContext = host.getApplicationContext();
+        mBackupExecutor.execute(() -> {
+            final StudioBackupManager.ExportResult result =
+                    StudioBackupManager.exportBackup(appContext, uri);
+            mMainHandler.post(() -> {
+                if (result.getSuccess()) {
+                    Toast.makeText(
+                            appContext,
+                            appContext.getString(
+                                    R.string.studio_backup_export_success,
+                                    result.getExportedCount()),
+                            Toast.LENGTH_SHORT).show();
+                } else {
+                    Toast.makeText(
+                            appContext,
+                            R.string.studio_backup_export_failed,
+                            Toast.LENGTH_LONG).show();
+                }
+            });
+        });
+    }
+
+    private void handleImportBackupUri(Uri uri) {
+        if (uri == null) return;
+        Context host = getContext();
+        if (host == null) return;
+        final Context appContext = host.getApplicationContext();
+        mBackupExecutor.execute(() -> {
+            final StudioBackupManager.ImportResult result =
+                    StudioBackupManager.importBackup(appContext, uri);
+            mMainHandler.post(() -> {
+                if (!result.getSuccess()) {
+                    Toast.makeText(
+                            appContext,
+                            R.string.studio_backup_import_failed,
+                            Toast.LENGTH_LONG).show();
+                    return;
+                }
+                if (result.getSkippedCount() > 0) {
+                    Toast.makeText(
+                            appContext,
+                            appContext.getString(
+                                    R.string.studio_backup_import_success_with_skipped,
+                                    result.getRestoredCount(),
+                                    result.getSkippedCount()),
+                            Toast.LENGTH_LONG).show();
+                } else {
+                    Toast.makeText(
+                            appContext,
+                            appContext.getString(
+                                    R.string.studio_backup_import_success,
+                                    result.getRestoredCount()),
+                            Toast.LENGTH_SHORT).show();
+                }
+                final Context currentContext = getContext();
+                if (isAdded() && currentContext != null) {
+                    PreferenceUtils.reloadCustomPrimarySwitches(getPreferenceScreen());
+                    if (result.getRestoredCount() > 0) {
+                        SystemUtils.showSystemUiRestartDialog(currentContext);
+                    }
+                }
+            });
+        });
+    }
+
+    @Override
     public void onResume() {
         super.onResume();
         PreferenceUtils.reloadCustomPrimarySwitches(getPreferenceScreen());
+    }
+
+    @Override
+    public void onDestroy() {
+        mBackupExecutor.shutdownNow();
+        mMainHandler.removeCallbacksAndMessages(null);
+        super.onDestroy();
     }
 
     @Override
