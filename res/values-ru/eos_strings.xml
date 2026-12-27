@@ -1,0 +1,67 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: ExpressiveOS
+     SPDX-FileCopyrightText: Evolution X / LineageOS / crDroid Crowdin contributors
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="liquid_glass_pure_black_paused_title">Приостановлено при активном Pure Black</string>
+    <string name="liquid_glass_pure_black_paused_summary">Тёмная тема Pure Black сохраняет истинно чёрный цвет OLED и приостанавливает полупрозрачное размытие стекла. Отключите Pure Black, чтобы включить матовое стекло или Liquid Glass.</string>
+    <string name="liquid_glass_disable_pure_black_action">Отключить Pure Black</string>
+    <string name="eos_whats_new_tour_title">Что нового в ExpressiveOS</string>
+    <string name="eos_whats_new_intro_headline_update">Что нового в обновлении <xliff:g id="build_version" example="2.0-20261213">%1$s</xliff:g></string>
+    <string name="eos_whats_new_intro_headline_clean">Добро пожаловать в ExpressiveOS <xliff:g id="build_version" example="2.0-20261213">%1$s</xliff:g></string>
+    <string name="eos_whats_new_intro_subtitle">Оцените и настройте новые поверхности ExpressiveOS меньше чем за минуту. Все изменения применяются сразу и всегда доступны в Expressive Studio.</string>
+    <string name="eos_whats_new_view_changelog">Открыть полный список изменений</string>
+    <string name="eos_whats_new_action_skip">Пропустить</string>
+    <string name="eos_whats_new_action_continue">Продолжить</string>
+    <string name="eos_whats_new_action_back">Назад</string>
+    <string name="eos_whats_new_action_next">Далее</string>
+    <string name="eos_whats_new_action_start">Начать</string>
+    <string name="eos_whats_new_step_counter">Шаг <xliff:g id="current" example="1">%1$d</xliff:g> из <xliff:g id="total" example="3">%2$d</xliff:g></string>
+    <string name="eos_whats_new_glass_title">Матовое стекло и Liquid Glass</string>
+    <string name="eos_whats_new_glass_overview">Ровная сатиновая полупрозрачность, тонкие направленные блики и живое фоновое размытие в быстрых настройках, уведомлениях, диалогах и панели громкости.</string>
+    <string name="eos_whats_new_glass_description">Выберите сплошные поверхности, спокойное матовое сатиновое размытие или Liquid Glass с тонким зеркальным преломлением по краям. Проведите по карточке, чтобы проверить световое пятно касания.</string>
+    <string name="eos_whats_new_glass_frosted_short">Матовое</string>
+    <string name="eos_whats_new_glass_frost_depth">Глубина матовости</string>
+    <string name="eos_whats_new_glass_specular_rim">Зеркальная грань</string>
+    <string name="eos_whats_new_glass_pure_black_active_notice">Включена тёмная тема Pure Black. При выборе матового стекла или Liquid Glass тема Pure Black автоматически отключится для работы полупрозрачного размытия.</string>
+    <string name="eos_whats_new_glass_pure_black_cleared_notice">Тёмная тема Pure Black была отключена для активации полупрозрачного стекла. Переключитесь обратно на «Сплошной», чтобы вернуть Pure Black.</string>
+    <string name="eos_whats_new_qs_title">Студия стилей быстрых настроек</string>
+    <string name="eos_whats_new_qs_overview">Шесть продуманных стилей плиток быстрых настроек — включая значки Bento, каркасный Blueprint и Liquid Glass — плюс опциональный ползунок громкости.</string>
+    <string name="eos_whats_new_qs_description">Нажмите на любой пресет, чтобы мгновенно обновить вид шторки быстрых настроек, и выберите, отображать ли ползунок громкости мультимедиа прямо в ней.</string>
+    <string name="eos_whats_new_qs_volume_toggle">Ползунок громкости в быстрых настройках</string>
+    <string name="eos_whats_new_qs_preview_bt">Bluetooth</string>
+    <string name="eos_whats_new_qs_preview_connected">Подключено</string>
+    <string name="eos_whats_new_qs_preview_torch">Фонарик</string>
+    <string name="eos_whats_new_qs_preview_dnd">Не беспокоить</string>
+    <string name="eos_whats_new_pie_title">Круговое управление (Pie)</string>
+    <string name="eos_whats_new_pie_overview">Полукруглая навигация одной рукой от края экрана в стилях классического Material 3, матового стекла и светящегося неона.</string>
+    <string name="eos_whats_new_pie_description">Коснитесь радиального веера ниже или проведите по нему, чтобы почувствовать живую подсветку секторов, и выберите, включать ли активацию от краёв сразу.</string>
+    <string name="eos_whats_new_pie_enable_toggle">Использовать круговое управление</string>
+    <string name="eos_whats_new_pie_edges_left_short">Слева</string>
+    <string name="eos_whats_new_pie_edges_right_short">Справа</string>
+    <string name="eos_whats_new_pie_edges_both_short">Оба края</string>
+    <string name="eos_whats_new_pie_touch_hint">Нажмите или проведите по секторам</string>
+    <string name="eos_whats_new_ready_eyebrow">Добро пожаловать в ExpressiveOS</string>
+    <string name="eos_whats_new_ready_headline_update">Всё готово</string>
+    <string name="eos_whats_new_ready_headline_clean">Добро пожаловать в ExpressiveOS</string>
+    <string name="eos_whats_new_ready_subtitle">Ваш персональный стиль уже активен. Тонкая настройка всех деталей доступна в любой момент в разделе Настройки \u2192 Expressive Studio.</string>
+    <string name="eos_whats_new_summary_glass_active"><xliff:g id="mode" example="Liquid glass">%1$s</xliff:g> \u00b7 <xliff:g id="blur" example="65">%2$d</xliff:g>%% матовость \u00b7 <xliff:g id="rim" example="55">%3$d</xliff:g>%% грань</string>
+    <string name="eos_whats_new_summary_qs"><xliff:g id="preset" example="Bento">%1$s</xliff:g> \u00b7 <xliff:g id="volume" example="Volume slider on">%2$s</xliff:g></string>
+    <string name="eos_whats_new_summary_qs_vol_on">Ползунок громкости вкл.</string>
+    <string name="eos_whats_new_summary_qs_vol_off">Ползунок громкости выкл.</string>
+    <string name="eos_whats_new_summary_pie_on">Вкл. \u00b7 <xliff:g id="style" example="Frosted glass">%1$s</xliff:g> \u00b7 <xliff:g id="edges" example="Both edges">%2$s</xliff:g></string>
+    <string name="eos_whats_new_summary_pie_off">Выкл. \u00b7 Всегда доступно в Expressive Studio</string>
+    <string name="systemui_restart_required_toast">Перезапустите SystemUI для применения всех изменений</string>
+    <string name="studio_backup_category_title">Резервное копирование и восстановление</string>
+    <string name="studio_backup_export_title">Экспорт настроек Studio</string>
+    <string name="studio_backup_export_summary">Сохранить настройки Expressive Studio в файл JSON</string>
+    <string name="studio_backup_import_title">Импорт настроек Studio</string>
+    <string name="studio_backup_import_summary">Восстановить настройки Expressive Studio из файла JSON</string>
+    <string name="studio_backup_export_success">Экспортировано настроек Expressive Studio: <xliff:g id="count" example="24">%1$d</xliff:g></string>
+    <string name="studio_backup_export_failed">Не удалось экспортировать настройки Expressive Studio</string>
+    <string name="studio_backup_import_success">Восстановлено настроек Expressive Studio: <xliff:g id="count" example="24">%1$d</xliff:g></string>
+    <string name="studio_backup_import_success_with_skipped">Восстановлено настроек: <xliff:g id="restored" example="24">%1$d</xliff:g> (пропущено: <xliff:g id="skipped" example="2">%2$d</xliff:g>)</string>
+    <string name="studio_backup_import_failed">Не удалось импортировать настройки Expressive Studio</string>
+</resources>

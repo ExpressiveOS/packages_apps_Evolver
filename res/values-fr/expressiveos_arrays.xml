@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: ExpressiveOS
+     SPDX-FileCopyrightText: Evolution X / LineageOS / crDroid Crowdin contributors
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string-array name="wallpaper_effect_entries">
+        <item>Aucun</item>
+        <item>Flou granuleux</item>
+        <item>Aberration chromatique</item>
+        <item>Vignettage</item>
+        <item>Pixellisation</item>
+        <item>Saturation</item>
+        <item>Sépia</item>
+        <item>Netteté</item>
+        <item>Niveaux de gris</item>
+        <item>Négatif</item>
+        <item>Flou radial</item>
+        <item>Postérisation</item>
+    </string-array>
+    <string-array name="nowplaying_icon_style_entries">
+        <item>Désactivé</item>
+        <item>Icône d\'application</item>
+        <item>Icône de note de musique</item>
+    </string-array>
+    <string-array name="charging_animation_style_entries">
+        <item>Flux de bulles</item>
+        <item>Brume néon lumineuse</item>
+        <item>Effets de faisceau</item>
+        <item>Effet plasma</item>
+        <item>Étincelles quantiques</item>
+        <item>Diffusion de nébuleuse</item>
+        <item>Matrice numérique</item>
+        <item>Flux géométrique</item>
+    </string-array>
+    <string-array name="charging_color_mode_entries">
+        <item>Vert par défaut</item>
+        <item>Couleur d\'accentuation</item>
+        <item>Arc-en-ciel</item>
+    </string-array>
+    <string-array name="cutout_progress_finish_style_entries">
+        <item>Éclat</item>
+        <item>Cascade segmentée</item>
+        <item>Instantané</item>
+    </string-array>
+    <string-array name="cutout_progress_easing_entries">
+        <item>Linéaire</item>
+        <item>Accélération</item>
+        <item>Décélération</item>
+        <item>Accélération-décélération</item>
+    </string-array>
+    <string-array name="cutout_progress_position_entries">
+        <item>Droite</item>
+        <item>Gauche</item>
+        <item>Haut</item>
+        <item>Bas</item>
+        <item>Haut droite</item>
+        <item>Haut gauche</item>
+        <item>Bas droite</item>
+        <item>Bas gauche</item>
+    </string-array>
+    <string-array name="cutout_progress_truncate_entries">
+        <item>Milieu</item>
+        <item>Début</item>
+        <item>Fin</item>
+    </string-array>
+    <string-array name="lock_glymps_source_entries">
+        <item>Fonds d\'écran aléatoires (Picsum)</item>
+        <item>Liste d\'URL personnalisée</item>
+        <item>Dossier local</item>
+    </string-array>
+    <string-array name="lock_glymps_cache_size_entries">
+        <item>3 fonds d\'écran (~30 Mo)</item>
+        <item>5 fonds d\'écran (~50 Mo)</item>
+        <item>10 fonds d\'écran (~100 Mo)</item>
+    </string-array>
+    <string-array name="lock_glymps_change_on_entries">
+        <item>À l\'allumage de l\'écran</item>
+        <item>À l\'extinction de l\'écran (recommandé)</item>
+        <item>Selon une minuterie</item>
+    </string-array>
+    <string-array name="lock_glymps_timer_entries">
+        <item>5 minutes</item>
+        <item>10 minutes</item>
+        <item>15 minutes</item>
+        <item>30 minutes</item>
+        <item>1 heure</item>
+        <item>2 heures</item>
+        <item>3 heures</item>
+        <item>6 heures</item>
+        <item>12 heures</item>
+        <item>24 heures</item>
+    </string-array>
+    <string-array name="quick_settings_data_usage_window_entries">
+        <item>Quotidien</item>
+        <item>Hebdomadaire</item>
+    </string-array>
+</resources>

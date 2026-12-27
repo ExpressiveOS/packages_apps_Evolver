@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: ExpressiveOS
+     SPDX-FileCopyrightText: Evolution X / LineageOS / crDroid Crowdin contributors
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="holiday_notification_channel">Thèmes de fêtes</string>
+    <string name="holiday_notification_on_title">Le thème <xliff:g id="holiday" example="Halloween">%1$s</xliff:g> est activé</string>
+    <string name="holiday_notification_on_text">Jusqu\'au <xliff:g id="date" example="Oct 31">%1$s</xliff:g>. Votre fond d\'écran et vos couleurs reviendront ensuite.</string>
+    <string name="holiday_notification_skip">Ignorer cette année</string>
+</resources>

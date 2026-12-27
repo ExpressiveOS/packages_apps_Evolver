@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: ExpressiveOS
+     SPDX-FileCopyrightText: Evolution X / LineageOS / crDroid Crowdin contributors
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="holiday_notification_channel">Праздничные темы</string>
+    <string name="holiday_notification_on_title">Включена тема «<xliff:g id="holiday" example="Halloween">%1$s</xliff:g>»</string>
+    <string name="holiday_notification_on_text">До <xliff:g id="date" example="Oct 31">%1$s</xliff:g>. После этого вернутся ваши обои и цвета.</string>
+    <string name="holiday_notification_skip">Пропустить в этом году</string>
+</resources>

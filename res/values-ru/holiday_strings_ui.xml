@@ -1,0 +1,40 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: ExpressiveOS
+     SPDX-FileCopyrightText: Evolution X / LineageOS / crDroid Crowdin contributors
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="holiday_themes_title">Праздничные темы</string>
+    <string name="holiday_themes_auto_title">Включать по дате</string>
+    <string name="holiday_themes_status_on">Тема «<xliff:g id="holiday" example="Halloween">%1$s</xliff:g>» активна до <xliff:g id="date" example="Oct 31">%2$s</xliff:g></string>
+    <string name="holiday_themes_status_on_now">Тема «<xliff:g id="holiday" example="Halloween">%1$s</xliff:g>» активна</string>
+    <string name="holiday_themes_status_trying">Предпросмотр: «<xliff:g id="holiday" example="Christmas">%1$s</xliff:g>»</string>
+    <string name="holiday_themes_status_next">Следующая: <xliff:g id="holiday" example="Thanksgiving">%1$s</xliff:g>, <xliff:g id="date" example="Nov 23">%2$s</xliff:g></string>
+    <string name="holiday_themes_status_off">Выкл.</string>
+    <string name="holiday_themes_skip">Пропустить в этом году</string>
+    <string name="holiday_themes_unskip">Включить снова в этом году</string>
+    <string name="holiday_themes_parts_category">Что изменяет тема</string>
+    <string name="holiday_themes_part_wallpaper_title">Обои</string>
+    <string name="holiday_themes_part_wallpaper_summary">Главный экран и экран блокировки. Не изменяются при активном Wallpaper Glymps</string>
+    <string name="holiday_themes_part_colors_title">Системные цвета</string>
+    <string name="holiday_themes_part_colors_summary">Цвета Material You во всей системе</string>
+    <string name="holiday_themes_part_lock_clock_title">Часы экрана блокировки</string>
+    <string name="holiday_themes_part_lock_clock_summary">Цвет часов. Выбранный стиль циферблата сохраняется</string>
+    <string name="holiday_themes_part_qs_header_title">Изображение быстрых настроек</string>
+    <string name="holiday_themes_part_qs_header_summary">Праздничное изображение в шапке шторки быстрых настроек</string>
+    <string name="holiday_themes_part_qs_header_held_off">Оставлено выключенным, так как вы отключили изображение шапки во время праздника. Выключите и включите этот пункт снова, чтобы вернуть его</string>
+    <string name="holiday_themes_part_boot_animation_title">Анимация загрузки</string>
+    <string name="holiday_themes_part_boot_animation_summary">Логотип ExpressiveOS в цветах праздника при запуске телефона. Появится со следующей перезагрузки</string>
+    <string name="holiday_themes_part_icons_title">Значки настроек</string>
+    <string name="holiday_themes_part_icons_summary">Значки на главной странице Настроек</string>
+    <string name="holiday_themes_part_look_title">Expressive Studio</string>
+    <string name="holiday_themes_part_look_summary">Плитки Studio в праздничных цветах и поздравление в верхней части Настроек</string>
+    <string name="holiday_themes_part_banner_title">Баннер ExpressiveOS</string>
+    <string name="holiday_themes_part_banner_summary">Светящийся логотип в «О телефоне», центре обновлений и вверху Настроек, а также звёзды пасхалки</string>
+    <string name="holiday_themes_try_category">Примерить тему</string>
+    <string name="holiday_themes_stop_trying">Завершить предпросмотр</string>
+    <string name="holiday_themes_footer">Когда включён параметр «Включать по дате», темы активируются после полуночи в первый день праздника, пока экран выключен. Ваши обои, цвета, цвет часов экрана блокировки, изображение быстрых настроек и анимация загрузки сначала сохраняются и восстанавливаются по окончании праздника. Если вы измените что-либо во время праздника, ваше изменение сохранится.</string>
+    <string name="holiday_themes_status_title">Статус</string>
+    <string name="holiday_themes_general_category">Автоматическое расписание</string>
+</resources>

@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: ExpressiveOS
+     SPDX-FileCopyrightText: Evolution X / LineageOS / crDroid Crowdin contributors
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string-array name="wallpaper_effect_entries">
+        <item>없음</item>
+        <item>흐림 그레인</item>
+        <item>색수차</item>
+        <item>비네트</item>
+        <item>픽셀화</item>
+        <item>채도</item>
+        <item>세피아</item>
+        <item>선명하게</item>
+        <item>흑백</item>
+        <item>색상 반전</item>
+        <item>방사형 흐림</item>
+        <item>포스터화</item>
+    </string-array>
+    <string-array name="nowplaying_icon_style_entries">
+        <item>사용 안 함</item>
+        <item>앱 아이콘</item>
+        <item>음표 아이콘</item>
+    </string-array>
+    <string-array name="charging_animation_style_entries">
+        <item>버블 스트림</item>
+        <item>네온 글로우 스프레이</item>
+        <item>빔 효과</item>
+        <item>플라즈마 효과</item>
+        <item>퀀텀 스파크</item>
+        <item>성운 확산</item>
+        <item>디지털 매트릭스</item>
+        <item>지오플로우</item>
+    </string-array>
+    <string-array name="charging_color_mode_entries">
+        <item>기본 녹색</item>
+        <item>강조 색상</item>
+        <item>무지개</item>
+    </string-array>
+    <string-array name="cutout_progress_finish_style_entries">
+        <item>팝</item>
+        <item>분할 캐스케이드</item>
+        <item>스냅 (즉시)</item>
+    </string-array>
+    <string-array name="cutout_progress_easing_entries">
+        <item>선형</item>
+        <item>가속</item>
+        <item>감속</item>
+        <item>부드러운 가감속</item>
+    </string-array>
+    <string-array name="cutout_progress_position_entries">
+        <item>오른쪽</item>
+        <item>왼쪽</item>
+        <item>위</item>
+        <item>아래</item>
+        <item>오른쪽 위</item>
+        <item>왼쪽 위</item>
+        <item>오른쪽 아래</item>
+        <item>왼쪽 아래</item>
+    </string-array>
+    <string-array name="cutout_progress_truncate_entries">
+        <item>가운데</item>
+        <item>시작</item>
+        <item>끝</item>
+    </string-array>
+    <string-array name="lock_glymps_source_entries">
+        <item>무작위 배경화면 (Picsum)</item>
+        <item>사용자 지정 URL 목록</item>
+        <item>로컬 폴더</item>
+    </string-array>
+    <string-array name="lock_glymps_cache_size_entries">
+        <item>배경화면 3개 (~30MB)</item>
+        <item>배경화면 5개 (~50MB)</item>
+        <item>배경화면 10개 (~100MB)</item>
+    </string-array>
+    <string-array name="lock_glymps_change_on_entries">
+        <item>화면이 켜질 때</item>
+        <item>화면이 꺼질 때 (권장)</item>
+        <item>타이머 기준</item>
+    </string-array>
+    <string-array name="lock_glymps_timer_entries">
+        <item>5분</item>
+        <item>10분</item>
+        <item>15분</item>
+        <item>30분</item>
+        <item>1시간</item>
+        <item>2시간</item>
+        <item>3시간</item>
+        <item>6시간</item>
+        <item>12시간</item>
+        <item>24시간</item>
+    </string-array>
+    <string-array name="quick_settings_data_usage_window_entries">
+        <item>일간</item>
+        <item>주간</item>
+    </string-array>
+</resources>

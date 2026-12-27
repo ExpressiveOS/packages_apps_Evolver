@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: ExpressiveOS
+     SPDX-FileCopyrightText: Evolution X / LineageOS / crDroid Crowdin contributors
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string name="holiday_thanksgiving">День благодарения</string>
+    <string name="holiday_christmas">Рождество</string>
+    <string name="holiday_newyear">Новый год</string>
+    <string name="holiday_valentines">День святого Валентина</string>
+    <string name="holiday_stpatricks">День святого Патрика</string>
+    <string name="holiday_easter">Пасха</string>
+    <string name="holiday_july4">День независимости США</string>
+    <string name="holiday_halloween">Хэллоуин</string>
+    <string name="holiday_greeting_thanksgiving">С Днём благодарения</string>
+    <string name="holiday_greeting_christmas">С Рождеством</string>
+    <string name="holiday_greeting_newyear">С Новым годом</string>
+    <string name="holiday_greeting_valentines">С Днём святого Валентина</string>
+    <string name="holiday_greeting_stpatricks">С Днём святого Патрика</string>
+    <string name="holiday_greeting_easter">С Пасхой</string>
+    <string name="holiday_greeting_july4">С Днём независимости</string>
+    <string name="holiday_greeting_halloween">С Хэллоуином</string>
+</resources>

@@ -1,0 +1,99 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: ExpressiveOS
+     SPDX-FileCopyrightText: Evolution X / LineageOS / crDroid Crowdin contributors
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources xmlns:xliff="urn:oasis:names:tc:xliff:document:1.2">
+    <string-array name="wallpaper_effect_entries">
+        <item>Нет</item>
+        <item>Зернистое размытие</item>
+        <item>Хроматическая аберрация</item>
+        <item>Виньетка</item>
+        <item>Пикселизация</item>
+        <item>Насыщенность</item>
+        <item>Сепия</item>
+        <item>Резкость</item>
+        <item>Оттенки серого</item>
+        <item>Негатив</item>
+        <item>Радиальное размытие</item>
+        <item>Постеризация</item>
+    </string-array>
+    <string-array name="nowplaying_icon_style_entries">
+        <item>Отключено</item>
+        <item>Значок приложения</item>
+        <item>Значок ноты</item>
+    </string-array>
+    <string-array name="charging_animation_style_entries">
+        <item>Поток пузырьков</item>
+        <item>Неоновые брызги</item>
+        <item>Световые лучи</item>
+        <item>Эффект плазмы</item>
+        <item>Квантовые искры</item>
+        <item>Туманность</item>
+        <item>Цифровая матрица</item>
+        <item>Геопоток</item>
+    </string-array>
+    <string-array name="charging_color_mode_entries">
+        <item>Зелёный по умолчанию</item>
+        <item>Акцентный цвет</item>
+        <item>Радуга</item>
+    </string-array>
+    <string-array name="cutout_progress_finish_style_entries">
+        <item>Всплеск</item>
+        <item>Сегментный каскад</item>
+        <item>Мгновенно</item>
+    </string-array>
+    <string-array name="cutout_progress_easing_entries">
+        <item>Линейное</item>
+        <item>Ускорение</item>
+        <item>Замедление</item>
+        <item>Плавный старт и финиш</item>
+    </string-array>
+    <string-array name="cutout_progress_position_entries">
+        <item>Справа</item>
+        <item>Слева</item>
+        <item>Сверху</item>
+        <item>Снизу</item>
+        <item>Справа сверху</item>
+        <item>Слева сверху</item>
+        <item>Справа снизу</item>
+        <item>Слева снизу</item>
+    </string-array>
+    <string-array name="cutout_progress_truncate_entries">
+        <item>В середине</item>
+        <item>В начале</item>
+        <item>В конце</item>
+    </string-array>
+    <string-array name="lock_glymps_source_entries">
+        <item>Случайные обои (Picsum)</item>
+        <item>Свой список URL</item>
+        <item>Локальная папка</item>
+    </string-array>
+    <string-array name="lock_glymps_cache_size_entries">
+        <item>3 обоев (~30 МБ)</item>
+        <item>5 обоев (~50 МБ)</item>
+        <item>10 обоев (~100 МБ)</item>
+    </string-array>
+    <string-array name="lock_glymps_change_on_entries">
+        <item>При включении экрана</item>
+        <item>При выключении экрана (рекомендуется)</item>
+        <item>По таймеру</item>
+    </string-array>
+    <string-array name="lock_glymps_timer_entries">
+        <item>5 минут</item>
+        <item>10 минут</item>
+        <item>15 минут</item>
+        <item>30 минут</item>
+        <item>1 час</item>
+        <item>2 часа</item>
+        <item>3 часа</item>
+        <item>6 часов</item>
+        <item>12 часов</item>
+        <item>24 часа</item>
+    </string-array>
+    <string-array name="quick_settings_data_usage_window_entries">
+        <item>За день</item>
+        <item>За неделю</item>
+    </string-array>
+</resources>
