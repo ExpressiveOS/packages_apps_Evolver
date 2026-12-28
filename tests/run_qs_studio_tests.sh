@@ -79,6 +79,7 @@ KOTLINC="$TOP/external/kotlinc/bin/kotlinc"
 JAVA_BIN="$TOP/prebuilts/jdk/jdk25/linux-x86/bin/java"
 FW_JAR="$TOP/out/soong/.intermediates/frameworks/base/framework-minus-apex"
 FW_JAR="$FW_JAR/android_common/jarjar/framework.jar"
+FW_RES_APK="$TOP/out/soong/.intermediates/frameworks/base/core/res/framework-res/android_common/package-res.apk"
 SETTINGS_INTERMEDIATES="$TOP/out/soong/.intermediates/packages/apps/Settings/Settings-core/android_common"
 SETTINGS_R_TXT="$SETTINGS_INTERMEDIATES/R.txt"
 SETTINGS_R_JAR="$SETTINGS_INTERMEDIATES/busybox/R.jar"
@@ -90,7 +91,7 @@ ANDROID_ALL_DIR="$TOP/out/host/linux-x86/testcases/android-all"
 ANDROID_CURRENT="$ANDROID_ALL_DIR/android-all-current-robolectric-r0.jar"
 
 JAVAC_BIN="$TOP/prebuilts/jdk/jdk25/linux-x86/bin/javac"
-for req in "$KOTLINC" "$JAVA_BIN" "$JAVAC_BIN" "$AAPT2_BIN" "$FW_JAR" "$SETTINGS_R_TXT" "$SETTINGS_R_JAR" "$SETTINGS_CORE_JAR" "$ROBO_JAR" "$ANDROID_CURRENT"; do
+for req in "$KOTLINC" "$JAVA_BIN" "$JAVAC_BIN" "$AAPT2_BIN" "$FW_JAR" "$FW_RES_APK" "$SETTINGS_R_TXT" "$SETTINGS_R_JAR" "$SETTINGS_CORE_JAR" "$ROBO_JAR" "$ANDROID_CURRENT"; do
     if [[ ! -f "$req" ]]; then
         echo "Missing required build artifact: $req" >&2
         exit 1
@@ -105,6 +106,29 @@ trap 'rm -rf "$TMPD"' EXIT
 timeout --kill-after=10 60 "$AAPT2_BIN" compile \
     --dir "$EVOLVER_ROOT/res" \
     -o "$TMPD/evolver_res.zip"
+
+mkdir -p "$TMPD/thumbs_stub/values"
+cat > "$TMPD/thumbs_stub/values/stubs.xml" <<'XML_STUB'
+<resources>
+    <style name="TextAppearance.SettingsLib.LabelMedium" parent="@android:style/TextAppearance.Material.Caption" />
+</resources>
+XML_STUB
+cat > "$TMPD/thumbs_AndroidManifest.xml" <<'XML_MANIFEST'
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.android.settings" />
+XML_MANIFEST
+timeout --kill-after=10 30 "$AAPT2_BIN" compile \
+    "$TMPD/thumbs_stub/values/stubs.xml" \
+    "$EVOLVER_ROOT/res/layout/volume_panel_style_thumbs.xml" \
+    "$EVOLVER_ROOT/res/values/expressiveos_styles.xml" \
+    "$EVOLVER_ROOT/res/values/expressiveos_dimens.xml" \
+    "$EVOLVER_ROOT/res/values/expressiveos_strings.xml" \
+    -o "$TMPD/evolver_thumbs_compiled.zip"
+timeout --kill-after=10 30 "$AAPT2_BIN" link \
+    --auto-add-overlay \
+    -I "$FW_RES_APK" \
+    --manifest "$TMPD/thumbs_AndroidManifest.xml" \
+    -o "$TMPD/evolver_thumbs_res.apk" \
+    "$TMPD/evolver_thumbs_compiled.zip"
 
 mkdir -p "$TMPD/r_java/com/android/settings"
 python3 -B - "$SETTINGS_R_TXT" "$EVOLVER_ROOT/res" "$TMPD/r_java/com/android/settings/R.java" <<'PY_RGEN'
@@ -186,6 +210,7 @@ timeout --kill-after=10 300 "$JAVA_BIN" \
     -Drobolectric=true \
     -Drobolectric.offline=true \
     -Drobolectric.dependency.dir="$ANDROID_ALL_DIR" \
+    -Deos.evolver.test.res.apk="$TMPD/evolver_thumbs_res.apk" \
     --add-modules=jdk.compiler \
     --add-opens=java.base/jdk.internal.ref=ALL-UNNAMED \
     --add-opens=java.base/java.lang=ALL-UNNAMED \

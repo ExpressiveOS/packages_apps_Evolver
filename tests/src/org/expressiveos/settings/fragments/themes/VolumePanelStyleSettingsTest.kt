@@ -7,18 +7,26 @@ package org.expressiveos.settings.fragments.themes
 
 import android.app.Application
 import android.content.ContentResolver
+import android.content.res.ApkAssets
+import android.content.res.AssetManager
+import android.content.res.Resources
 import android.graphics.Bitmap
 import android.graphics.Canvas
 import android.graphics.Paint
 import android.graphics.RectF
 import android.os.UserHandle
 import android.provider.Settings
+import android.view.ContextThemeWrapper
+import android.view.LayoutInflater
 import android.view.View
+import android.widget.FrameLayout
+import android.widget.TextView
 import androidx.preference.ListPreference
 import androidx.test.core.app.ApplicationProvider
 import com.android.internal.logging.nano.MetricsProto.MetricsEvent
 import com.android.systemui.eos.EosSameThreadWatchdogRule
 import com.google.common.truth.Truth.assertThat
+import com.google.common.truth.Truth.assertWithMessage
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -262,6 +270,72 @@ class VolumePanelStyleSettingsTest {
                 unselectedBitmap.recycle()
                 selectedBitmap.recycle()
             }
+        }
+    }
+
+    @Test
+    fun thumbTitles_useSingleLineUniformAutoSizeAcrossAllFiveStyles() {
+        val resApkPath = checkNotNull(System.getProperty("eos.evolver.test.res.apk")) {
+            "Missing -Deos.evolver.test.res.apk system property"
+        }
+        val builder = AssetManager.Builder()
+        builder.addApkAssets(appContext.assets.apkAssets.first())
+        builder.addApkAssets(ApkAssets.loadFromPath(resApkPath))
+        val mergedAssets = builder.build()
+        @Suppress("DEPRECATION")
+        val mergedResources =
+            Resources(
+                mergedAssets,
+                appContext.resources.displayMetrics,
+                appContext.resources.configuration,
+            )
+        val themedContext =
+            object :
+                ContextThemeWrapper(appContext, android.R.style.Theme_DeviceDefault_DayNight) {
+                override fun getAssets(): AssetManager = mergedAssets
+                override fun getResources(): Resources = mergedResources
+            }
+
+        val layoutId =
+            mergedResources.getIdentifier(
+                "volume_panel_style_thumbs",
+                "layout",
+                "com.android.settings",
+            )
+        assertThat(layoutId).isNotEqualTo(0)
+
+        val root =
+            LayoutInflater.from(themedContext)
+                .inflate(layoutId, FrameLayout(themedContext), false)
+        val density = mergedResources.displayMetrics.density
+        val rowWidthPx = (360f * density).toInt()
+        root.measure(
+            View.MeasureSpec.makeMeasureSpec(rowWidthPx, View.MeasureSpec.EXACTLY),
+            View.MeasureSpec.makeMeasureSpec(0, View.MeasureSpec.UNSPECIFIED),
+        )
+        root.layout(0, 0, root.measuredWidth, root.measuredHeight)
+
+        val titleNames =
+            listOf(
+                "volume_panel_thumb_stock_title",
+                "volume_panel_thumb_expandable_title",
+                "volume_panel_thumb_oneui_title",
+                "volume_panel_thumb_myui_title",
+                "volume_panel_thumb_coloros_title",
+            )
+        for (idName in titleNames) {
+            val viewId = mergedResources.getIdentifier(idName, "id", "com.android.settings")
+            assertWithMessage("Missing id $idName").that(viewId).isNotEqualTo(0)
+            val titleView = root.findViewById<TextView>(viewId)
+            assertWithMessage("Missing TextView for $idName").that(titleView).isNotNull()
+            assertWithMessage("$idName maxLines").that(titleView.maxLines).isEqualTo(1)
+            assertWithMessage("$idName autoSizeTextType")
+                .that(titleView.autoSizeTextType)
+                .isEqualTo(TextView.AUTO_SIZE_TEXT_TYPE_UNIFORM)
+            assertWithMessage("$idName lineCount").that(titleView.lineCount).isEqualTo(1)
+            assertWithMessage("$idName ellipsisCount")
+                .that(titleView.layout.getEllipsisCount(0))
+                .isEqualTo(0)
         }
     }
 }

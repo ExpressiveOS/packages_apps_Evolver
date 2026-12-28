@@ -7,6 +7,7 @@
 package org.expressiveos.settings.fragments.themes;
 
 import android.content.Context;
+import android.content.res.Configuration;
 import android.graphics.Canvas;
 import android.graphics.Color;
 import android.graphics.LinearGradient;
@@ -226,21 +227,30 @@ public class VolumePanelPreviewView extends View {
     }
 
     // One UI: a frosted card with a header, white pills with a label under each and a collapse
-    // button.
+    // button, following light and dark theme card colors.
     private void drawOneUi(Canvas canvas) {
+        final boolean isNight =
+                (getResources().getConfiguration().uiMode & Configuration.UI_MODE_NIGHT_MASK)
+                        == Configuration.UI_MODE_NIGHT_YES;
+        final int cardColor = isNight ? 0xB325252A : 0xB3F2F2F7;
+        final int headerColor = isNight ? 0xF2FFFFFF : 0xFF1B1B1B;
+        final int buttonBgColor = isNight ? 0x33FFFFFF : 0x26000000;
+        final int trackInactive = isNight ? 0x3DFFFFFF : 0x26000000;
+        final int trackActive = isNight ? 0xFFF7F7F7 : 0xFFFFFFFF;
+        final int labelColor = isNight ? 0xE6FFFFFF : 0xFF262626;
         final float cardWidth = 176;
         final float x = (AREA_WIDTH - cardWidth) / 2;
-        round(canvas, x, 10, cardWidth, 220, 28, 0x66FFFFFF);
-        round(canvas, x + 20, 26, 44, 8, 4, 0xFF3C3C3C);
-        circle(canvas, x + cardWidth - 28, 30, 7, 0x33000000);
+        round(canvas, x, 10, cardWidth, 220, 28, cardColor);
+        round(canvas, x + 20, 26, 44, 8, 4, headerColor);
+        circle(canvas, x + cardWidth - 28, 30, 7, buttonBgColor);
         final float pillWidth = 34;
         final float gap = 12;
         final float x0 = x + (cardWidth - (pillWidth * 4 + gap * 3)) / 2;
         for (int i = 0; i < 4; i++) {
             final float px = x0 + i * (pillWidth + gap);
-            pill(canvas, px, 50, pillWidth, 140, 0x59FFFFFF, 0xFFF7F7F7, LEVELS[i], 0);
+            pill(canvas, px, 50, pillWidth, 140, trackInactive, trackActive, LEVELS[i], 0);
             icon(canvas, px + pillWidth / 2, 50 + 140 - 16, 4, 0xFF1B1B1B);
-            round(canvas, px + 5, 198, pillWidth - 10, 6, 3, 0xFF3C3C3C);
+            round(canvas, px + 5, 198, pillWidth - 10, 6, 3, labelColor);
         }
     }
 
