@@ -37,6 +37,7 @@ class LiquidGlassSettingsFragment :
     private var rimWidthPref: SystemSettingSeekBarPreference? = null
     private var dispersionPref: SystemSettingSeekBarPreference? = null
     private var tintPref: SystemSettingSeekBarPreference? = null
+    private var readabilityPref: Preference? = null
     private var tiltPref: SystemSettingSwitchPreference? = null
     private var touchGlowPref: SystemSettingSwitchPreference? = null
     private var surfacesPref: MultiSelectListPreference? = null
@@ -70,6 +71,7 @@ class LiquidGlassSettingsFragment :
         rimWidthPref = findPreference(KEY_RIM_WIDTH)
         dispersionPref = findPreference(KEY_DISPERSION)
         tintPref = findPreference(KEY_TINT)
+        readabilityPref = findPreference(KEY_READABILITY)
         tiltPref = findPreference(KEY_TILT_ENABLED)
         touchGlowPref = findPreference(KEY_TOUCH_GLOW)
 
@@ -386,6 +388,7 @@ class LiquidGlassSettingsFragment :
         rimLightPref?.isEnabled = active
         rimWidthPref?.isEnabled = active
         tintPref?.isEnabled = active
+        readabilityPref?.isEnabled = active
         tiltPref?.isEnabled = active
         touchGlowPref?.isEnabled = active
         surfacesPref?.isEnabled = active
@@ -440,6 +443,7 @@ class LiquidGlassSettingsFragment :
         private const val KEY_RIM_WIDTH = "eos_glass_rim_width"
         private const val KEY_DISPERSION = "eos_glass_dispersion"
         private const val KEY_TINT = "eos_glass_tint"
+        private const val KEY_READABILITY = "eos_glass_readability"
         private const val KEY_TILT_ENABLED = "eos_glass_tilt_enabled"
         private const val KEY_TOUCH_GLOW = "eos_glass_touch_glow"
         private const val KEY_SURFACES = "eos_glass_surfaces"
