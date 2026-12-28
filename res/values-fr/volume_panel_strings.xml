@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: Evolution X
+     SPDX-FileCopyrightText: ExpressiveOS
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <!-- Volume panel style -->
+    <string name="volume_panel_style_title">Style du panneau de volume</string>
+    <string name="volume_panel_style_summary">Apparence du panneau de volume</string>
+    <string name="volume_panel_style_stock">Par défaut</string>
+    <string name="volume_panel_style_expandable">Extensible</string>
+    <string name="volume_panel_style_oneui">One UI</string>
+    <string name="volume_panel_style_myui">MyUI</string>
+    <string name="volume_panel_style_coloros">ColorOS</string>
+</resources>

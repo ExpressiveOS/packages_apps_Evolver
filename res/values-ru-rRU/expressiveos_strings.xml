@@ -547,13 +547,4 @@
     <string name="statusbar_extra_padding_start_title">Начало отступа</string>
     <string name="statusbar_extra_padding_top_title">Верхний отступ</string>
     <string name="statusbar_extra_padding_end_title">Конец отступа</string>
-
-    <!-- Volume panel style -->
-    <string name="volume_panel_style_title">Стиль панели громкости</string>
-    <string name="volume_panel_style_summary">Внешний вид панели громкости</string>
-    <string name="volume_panel_style_stock">Стандартный</string>
-    <string name="volume_panel_style_expandable">Расширяемый</string>
-    <string name="volume_panel_style_oneui">One UI</string>
-    <string name="volume_panel_style_myui">MyUI</string>
-    <string name="volume_panel_style_coloros">ColorOS</string>
 </resources>

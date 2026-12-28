@@ -1094,13 +1094,4 @@
     <string name="qs_show_volume_slider_only">볼륨 슬라이더만</string>
     <string name="qs_show_ringer_mode_title">벨소리 모드</string>
     <string name="qs_show_ringer_mode_summary">볼륨 슬라이더와 함께 벨소리 모드 아이콘을 표시합니다.</string>
-
-    <!-- Volume panel style -->
-    <string name="volume_panel_style_title">볼륨 패널 스타일</string>
-    <string name="volume_panel_style_summary">볼륨 패널 디자인 선택</string>
-    <string name="volume_panel_style_stock">기본</string>
-    <string name="volume_panel_style_expandable">확장형</string>
-    <string name="volume_panel_style_oneui">One UI</string>
-    <string name="volume_panel_style_myui">MyUI</string>
-    <string name="volume_panel_style_coloros">ColorOS</string>
 </resources>

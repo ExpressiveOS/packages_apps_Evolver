@@ -1,0 +1,16 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: Evolution X
+     SPDX-FileCopyrightText: ExpressiveOS
+     SPDX-License-Identifier: Apache-2.0
+-->
+<resources>
+    <!-- Volume panel style -->
+    <string name="volume_panel_style_title">Стиль панели громкости</string>
+    <string name="volume_panel_style_summary">Внешний вид панели громкости</string>
+    <string name="volume_panel_style_stock">Стандартный</string>
+    <string name="volume_panel_style_expandable">Расширяемый</string>
+    <string name="volume_panel_style_oneui">One UI</string>
+    <string name="volume_panel_style_myui">MyUI</string>
+    <string name="volume_panel_style_coloros">ColorOS</string>
+</resources>

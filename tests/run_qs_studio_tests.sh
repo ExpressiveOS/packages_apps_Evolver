@@ -122,6 +122,7 @@ timeout --kill-after=10 30 "$AAPT2_BIN" compile \
     "$EVOLVER_ROOT/res/values/expressiveos_styles.xml" \
     "$EVOLVER_ROOT/res/values/expressiveos_dimens.xml" \
     "$EVOLVER_ROOT/res/values/expressiveos_strings.xml" \
+    "$EVOLVER_ROOT/res/values/volume_panel_strings.xml" \
     -o "$TMPD/evolver_thumbs_compiled.zip"
 timeout --kill-after=10 30 "$AAPT2_BIN" link \
     --auto-add-overlay \
