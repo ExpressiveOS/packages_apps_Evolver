@@ -11,6 +11,8 @@ import android.content.Context;
 import android.content.Intent;
 import android.net.Uri;
 import android.os.Bundle;
+import android.os.Handler;
+import android.os.Looper;
 import android.os.UserHandle;
 import android.provider.MediaStore;
 import android.provider.Settings;
@@ -38,6 +40,7 @@ import org.expressiveos.settings.preferences.SystemSettingSwitchPreference;
 import org.expressiveos.settings.preferences.colorpicker.SystemSettingColorPickerPreference;
 import org.expressiveos.settings.utils.DeviceUtils;
 import org.expressiveos.settings.utils.PreferenceUtils;
+import org.expressiveos.settings.utils.StatusBarHeightOverlay;
 import org.expressiveos.settings.utils.StatusBarLogoImageUtils;
 import org.expressiveos.settings.utils.SystemUtils;
 import org.expressiveos.settings.utils.TelephonyUtils;
@@ -47,6 +50,15 @@ public class StatusBar extends SettingsPreferenceFragment implements
         Preference.OnPreferenceChangeListener {
 
     private static final String TAG = "StatusBar";
+
+    // The status bar height is a framework overlay: each change re-lays-out every window, so quick
+    // changes (the - and + buttons) are applied once, a moment after the last one.
+    private static final long HEIGHT_APPLY_DELAY_MS = 400;
+    private static final long HEIGHT_PROMPT_FALLBACK_MS = 1500;
+    private final Handler mHeightHandler = new Handler(Looper.getMainLooper());
+    private Preference mHeightPercent;
+    /** The percentage in effect since the page opened or the last apply. */
+    private int mAppliedHeightPercent = StatusBarHeightOverlay.DEFAULT_PERCENT;
 
     private static final String KEY_BLUETOOTH_BATTERY_STATUS = "bluetooth_show_battery";
     private static final String KEY_CLOCK_CHIP = "statusbar_clock_chip";
@@ -234,11 +246,65 @@ public class StatusBar extends SettingsPreferenceFragment implements
         mLogoCustomImage = findPreference(LOGO_CUSTOM_IMAGE);
 
         updateLogoPrefsVisibility(mLogo.isChecked());
+
+        mHeightPercent = findPreference(StatusBarHeightOverlay.KEY_PERCENT);
+        if (mHeightPercent != null) {
+            mHeightPercent.setOnPreferenceChangeListener(this);
+            mAppliedHeightPercent = StatusBarHeightOverlay.INSTANCE.savedPercent(getContext());
+        }
+    }
+
+    /** Applies the status bar height from the saved setting, after the change has been saved. */
+    private void scheduleHeightApply() {
+        final Context ctx = getContext();
+        if (ctx == null) return;
+        final Context context = ctx.getApplicationContext();
+        mHeightHandler.removeCallbacksAndMessages(null);
+        mHeightHandler.postDelayed(() -> {
+            final int previous = mAppliedHeightPercent;
+            final int percent = StatusBarHeightOverlay.INSTANCE.savedPercent(context);
+            if (percent == previous) return;
+            // SystemUI sizes its window when it starts; below 100% the window manager also lowers
+            // the camera cutout's safe inset, which it computes once at boot.
+            final int prompt = (percent < 100 || previous < 100)
+                    ? StatusBarHeightOverlay.PROMPT_REBOOT
+                    : StatusBarHeightOverlay.PROMPT_SYSTEMUI_RESTART;
+            // The overlay change makes Android recreate this activity right away, which would
+            // close a dialog shown now: keep the prompt pending for the page that resumes next.
+            StatusBarHeightOverlay.INSTANCE.setPendingPrompt(prompt);
+            if (!StatusBarHeightOverlay.INSTANCE.apply(context, percent)) {
+                StatusBarHeightOverlay.INSTANCE.setPendingPrompt(StatusBarHeightOverlay.PROMPT_NONE);
+                return;
+            }
+            mAppliedHeightPercent = percent;
+            // In case no recreation follows, show it here once things have settled
+            mHeightHandler.postDelayed(this::showPendingHeightPrompt, HEIGHT_PROMPT_FALLBACK_MS);
+        }, HEIGHT_APPLY_DELAY_MS);
+    }
+
+    /** Shows the restart or reboot prompt a height change left pending, once. */
+    private void showPendingHeightPrompt() {
+        final Activity activity = getActivity();
+        if (activity == null || !isResumed() || activity.isFinishing()
+                || activity.isDestroyed()) {
+            return;
+        }
+        final int prompt = StatusBarHeightOverlay.INSTANCE.takePendingPrompt();
+        if (prompt == StatusBarHeightOverlay.PROMPT_REBOOT) {
+            StatusBarHeightOverlay.INSTANCE.showRebootDialog(activity);
+        } else if (prompt == StatusBarHeightOverlay.PROMPT_SYSTEMUI_RESTART) {
+            SystemUtils.showSystemUiRestartDialog(activity);
+        }
     }
 
     @Override
     public boolean onPreferenceChange(Preference preference, Object newValue) {
         ContentResolver resolver = getActivity().getContentResolver();
+        if (preference == mHeightPercent) {
+            // The preference saves the new value once this returns true
+            scheduleHeightApply();
+            return true;
+        }
         if (preference == mScrollToTopZone) {
             Integer value = parseIntegerValue(newValue);
             if (value == null) {
@@ -547,6 +613,8 @@ public class StatusBar extends SettingsPreferenceFragment implements
     @Override
     public void onResume() {
         super.onResume();
+        // After a height change recreated this page; posted so the page is fully shown first
+        mHeightHandler.post(this::showPendingHeightPrompt);
         if (mScrollToTopZone != null) {
             String value = Settings.System.getStringForUser(
                     requireContext().getContentResolver(),

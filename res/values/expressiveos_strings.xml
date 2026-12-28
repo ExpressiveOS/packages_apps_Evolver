@@ -397,6 +397,11 @@
     <string name="status_bar_colored_icons_summary">Use launcher icons for app notifications</string>
     <string name="status_bar_notif_count_title">Notification count</string>
     <string name="status_bar_notif_count_summary">Display the number of pending notifications on each app icon</string>
+
+    <!-- Status bar height -->
+    <string name="status_bar_height_percent_title">Status bar height</string>
+    <string name="status_bar_height_percent_summary" formatted="false">Below 100% the bar gets thinner than the camera and apps move up beside it. Changes below 100% apply after a reboot</string>
+    <string name="status_bar_height_reboot_message">A reboot is needed to apply this status bar height. Reboot now?</string>
     <string name="status_bar_lyric_title">Status bar lyrics</string>
     <string name="status_bar_lyric_summary">Show lyrics in status bar</string>
 

@@ -329,5 +329,16 @@
             android:max="30"
             settings:min="-30" />
 
+        <!-- Status bar height: a framework overlay, applied by StatusBar.java -->
+        <org.expressiveos.settings.preferences.SystemSettingSeekBarPreference
+            android:key="status_bar_height_percent"
+            android:title="@string/status_bar_height_percent_title"
+            android:summary="@string/status_bar_height_percent_summary"
+            android:defaultValue="100"
+            settings:interval="5"
+            settings:units="%"
+            android:max="150"
+            settings:min="25" />
+
     </PreferenceCategory>
 </PreferenceScreen>
