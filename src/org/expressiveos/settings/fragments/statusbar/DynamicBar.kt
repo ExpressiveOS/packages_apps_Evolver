@@ -7,6 +7,7 @@ package org.expressiveos.settings.fragments.statusbar
 
 import android.content.ContentResolver
 import android.content.Context
+import android.content.pm.PackageManager
 import android.database.ContentObserver
 import android.net.Uri
 import android.os.Bundle
@@ -95,9 +96,14 @@ class DynamicBar : SettingsPreferenceFragment() {
 
     private fun setupEventToggles() {
         val disabledEvents = getDisabledEvents()
+        val nowPlayingAvailable = isNowPlayingSupported(requireContext())
 
         for (typeId in eventTypeIds) {
             val pref = findPreference<SwitchPreferenceCompat>("event_$typeId") ?: continue
+            if (typeId == "now_playing" && !nowPlayingAvailable) {
+                pref.isVisible = false
+                continue
+            }
             pref.isChecked = typeId !in disabledEvents
             pref.setOnPreferenceChangeListener { _, newValue ->
                 val enabled = newValue as Boolean
@@ -210,7 +216,32 @@ class DynamicBar : SettingsPreferenceFragment() {
             )
         }
 
+        private const val NOW_PLAYING_AS_PACKAGE = "com.google.android.as"
+        private const val NOW_PLAYING_APP_PACKAGE = "com.google.android.apps.pixel.nowplaying"
+
+        private fun isPackageEnabled(pm: PackageManager, packageName: String): Boolean {
+            return try {
+                pm.getApplicationInfo(packageName, 0).enabled
+            } catch (_: PackageManager.NameNotFoundException) {
+                false
+            }
+        }
+
+        private fun isNowPlayingSupported(context: Context): Boolean {
+            val pm = context.packageManager
+            return isPackageEnabled(pm, NOW_PLAYING_AS_PACKAGE) ||
+                isPackageEnabled(pm, NOW_PLAYING_APP_PACKAGE)
+        }
+
         @JvmField
-        val SEARCH_INDEX_DATA_PROVIDER = BaseSearchIndexProvider(R.xml.dynamic_bar)
+        val SEARCH_INDEX_DATA_PROVIDER = object : BaseSearchIndexProvider(R.xml.dynamic_bar) {
+            override fun getNonIndexableKeys(context: Context): MutableList<String> {
+                val keys = super.getNonIndexableKeys(context)
+                if (!isNowPlayingSupported(context)) {
+                    keys.add("event_now_playing")
+                }
+                return keys
+            }
+        }
     }
 }
