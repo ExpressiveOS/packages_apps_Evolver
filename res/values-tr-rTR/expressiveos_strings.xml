@@ -8,7 +8,6 @@
     <string name="themes_title">Temalar</string>
     <string name="themes_summary">Monet motoru, yazı tipleri, simgeler, animasyonlar</string>
     <string name="lock_screen_title">Kilit ekranı</string>
-    <string name="lock_screen_summary">Arayüz, Şimdi Oynatılıyor, parmak izi</string>
     <string name="status_bar_title">Durum çubuğu</string>
     <string name="status_bar_summary">Hareketler, simgeler, logo, dolgu</string>
     <string name="quick_settings_title">Hızlı ayarlar</string>

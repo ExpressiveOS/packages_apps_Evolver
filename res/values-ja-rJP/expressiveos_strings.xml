@@ -8,7 +8,6 @@
     <string name="themes_title">テーマ</string>
     <string name="themes_summary">Monet エンジン、フォント、アイコン、アニメーション</string>
     <string name="lock_screen_title">ロック画面</string>
-    <string name="lock_screen_summary">インターフェース、Now Playing、指紋認証</string>
     <string name="status_bar_title">ステータスバー</string>
     <string name="status_bar_summary">ジェスチャー、アイコン、ロゴ、余白</string>
     <string name="quick_settings_title">クイック設定</string>

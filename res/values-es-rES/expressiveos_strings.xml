@@ -8,7 +8,6 @@
     <string name="themes_title">Temas</string>
     <string name="themes_summary">Motor Monet, estilos de UI, fuentes, paquetes de iconos</string>
     <string name="lock_screen_title">Pantalla de bloqueo</string>
-    <string name="lock_screen_summary">Interfaz, Sonando ahora, Huella digital</string>
     <string name="status_bar_title">Barra de estado</string>
     <string name="status_bar_summary">Gestos, iconos, logotipo, relleno</string>
     <string name="quick_settings_title">Ajustes rápidos</string>

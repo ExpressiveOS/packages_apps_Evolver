@@ -8,7 +8,6 @@
     <string name="themes_title">테마</string>
     <string name="themes_summary">모네 엔진, 폰트, 아이콘, 애니메이션</string>
     <string name="lock_screen_title">잠금 화면</string>
-    <string name="lock_screen_summary">인터페이스, 현재 재생 중, 지문</string>
     <string name="status_bar_title">상태 표시줄</string>
     <string name="status_bar_summary">제스처, 아이콘, 로고, 패딩</string>
     <string name="quick_settings_title">빠른 설정</string>

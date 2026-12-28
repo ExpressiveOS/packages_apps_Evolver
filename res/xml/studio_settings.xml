@@ -40,7 +40,7 @@
         <Preference
             android:key="lock_screen"
             android:title="@string/lock_screen_title"
-            android:summary="@string/lock_screen_summary"
+            android:summary="@string/lock_screen_summary_interface_fingerprint"
             android:icon="@drawable/ic_studio_lock_screen"
             android:fragment="org.expressiveos.settings.fragments.lockscreen.LockScreen"/>
 
