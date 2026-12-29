@@ -20,4 +20,9 @@
     <dimen name="edge_light_preview_punchhole_size">9.0dip</dimen>
     <dimen name="edge_light_preview_shell_content_inset">6.0dip</dimen>
     <dimen name="edge_light_preview_shell_corner_radius">28.0dip</dimen>
+
+    <!-- Volume panel style preview -->
+    <dimen name="volume_panel_preview_stage_height">220dp</dimen>
+    <dimen name="volume_panel_preview_card_radius">28dp</dimen>
+    <dimen name="volume_panel_preview_thumb_height">88dp</dimen>
 </resources>

@@ -1,0 +1,28 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!--
+     SPDX-FileCopyrightText: Evolution X
+     SPDX-FileCopyrightText: ExpressiveOS
+     SPDX-License-Identifier: Apache-2.0
+-->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:app="http://schemas.android.com/apk/res-auto"
+    style="@style/VolumePanelPreviewStageHost"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content">
+
+    <com.google.android.material.card.MaterialCardView
+        android:layout_width="match_parent"
+        android:layout_height="@dimen/volume_panel_preview_stage_height"
+        app:cardCornerRadius="@dimen/volume_panel_preview_card_radius"
+        app:cardElevation="0dp"
+        app:strokeColor="?android:attr/colorControlHighlight"
+        app:strokeWidth="1dp">
+
+        <org.expressiveos.settings.fragments.themes.VolumePanelPreviewView
+            android:id="@+id/volume_panel_style_preview"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent" />
+
+    </com.google.android.material.card.MaterialCardView>
+
+</FrameLayout>
