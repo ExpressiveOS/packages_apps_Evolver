@@ -3,7 +3,6 @@
     <string name="themes_title">السمات</string>
     <string name="themes_summary">محرك Monet والخطوط والأيقونات والحركات</string>
     <string name="lock_screen_title">شاشة القفل</string>
-    <string name="lock_screen_summary">الواجهة وميزة «قيد التشغيل الآن» وبصمة الإصبع</string>
     <string name="status_bar_title">شريط الحالة</string>
     <string name="status_bar_summary">الإيماءات والأيقونات والشعار والحواف</string>
     <string name="quick_settings_title">الإعدادات السريعة</string>

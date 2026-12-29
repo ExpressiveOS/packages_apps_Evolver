@@ -8,7 +8,6 @@
     <string name="themes_title">Giao diện</string>
     <string name="themes_summary">Công cụ Monet, kiểu giao diện người dùng, phông chữ, gói biểu tượng</string>
     <string name="lock_screen_title">Màn hình khóa</string>
-    <string name="lock_screen_summary">Giao diện, Đang phát, vân tay</string>
     <string name="status_bar_title">Thanh trạng thái</string>
     <string name="status_bar_summary">Cử chỉ, biểu tượng, logo, khoảng cách</string>
     <string name="quick_settings_title">Cài đặt nhanh</string>

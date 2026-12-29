@@ -12,7 +12,7 @@
     <string name="themes_title">Themes</string>
     <string name="themes_summary">Monet engine, fonts, icons, animations</string>
     <string name="lock_screen_title">Lock screen</string>
-    <string name="lock_screen_summary">Interface, Now Playing, fingerprint</string>
+    <string name="lock_screen_summary_interface_fingerprint">Interface, fingerprint</string>
     <string name="status_bar_title">Status bar</string>
     <string name="status_bar_summary">Gestures, icons, logo, padding</string>
     <string name="quick_settings_title">Quick settings</string>

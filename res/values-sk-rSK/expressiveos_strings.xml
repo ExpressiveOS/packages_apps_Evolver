@@ -8,7 +8,6 @@
     <string name="themes_title">Témy</string>
     <string name="themes_summary">Monet, písma, ikony</string>
     <string name="lock_screen_title">Obrazovka uzamknutia</string>
-    <string name="lock_screen_summary">Rozhranie, rôzne</string>
     <string name="status_bar_title">Stavový riadok</string>
     <string name="status_bar_summary">Gestá, ikony, indikátory súkromia</string>
     <string name="quick_settings_title">Rýchle nastavenia</string>

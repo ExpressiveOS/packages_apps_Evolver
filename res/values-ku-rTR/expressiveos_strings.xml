@@ -8,7 +8,6 @@
     <string name="themes_title">تێماکان</string>
     <string name="themes_summary">مۆنێت، فۆنتەکان، وێنۆچکەکان، جووڵەکان</string>
     <string name="lock_screen_title">قوفڵی ڕوونما</string>
-    <string name="lock_screen_summary">ڕووکار، ئێستا لێدەدرێت، پەنجەمۆر</string>
     <string name="status_bar_title">شریتی دۆخ</string>
     <string name="status_bar_summary">ئاماژەکان، وێنۆچکەکان، لۆگۆ، پەدینگ</string>
     <string name="quick_settings_title">ڕێکخستنە خێراکان</string>

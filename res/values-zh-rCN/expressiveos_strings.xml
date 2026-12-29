@@ -8,7 +8,6 @@
     <string name="themes_title">主题</string>
     <string name="themes_summary">Monet 引擎、界面风格、字体、图标包</string>
     <string name="lock_screen_title">锁屏界面</string>
-    <string name="lock_screen_summary">界面、指纹、杂项</string>
     <string name="status_bar_title">状态栏</string>
     <string name="status_bar_summary">手势、图标</string>
     <string name="quick_settings_title">快速设置</string>

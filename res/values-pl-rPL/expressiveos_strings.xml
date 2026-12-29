@@ -8,7 +8,6 @@
     <string name="themes_title">Motywy</string>
     <string name="themes_summary">Motyw dynamiczny, czcionki, ikony, animacje</string>
     <string name="lock_screen_title">Ekran blokady</string>
-    <string name="lock_screen_summary">Interfejs, Co jest grane, odcisk palca</string>
     <string name="status_bar_title">Pasek stanu</string>
     <string name="status_bar_summary">Gesty, ikony, logo, wypełnienie</string>
     <string name="quick_settings_title">Szybkie ustawienia</string>

@@ -8,7 +8,6 @@
     <string name="themes_title">主題</string>
     <string name="themes_summary">Monet、字體、圖示</string>
     <string name="lock_screen_title">鎖定畫面</string>
-    <string name="lock_screen_summary">介面、其他設定</string>
     <string name="status_bar_title">狀態列</string>
     <string name="status_bar_summary">圖示、隱私指示器</string>
     <string name="quick_settings_title">快速設定</string>
