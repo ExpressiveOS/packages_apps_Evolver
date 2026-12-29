@@ -192,6 +192,7 @@ object StudioBackupManager {
         "eos_glass_blur_strength",
         "eos_glass_dispersion",
         "eos_glass_material",
+        "eos_glass_readability",
         "eos_glass_refraction",
         "eos_glass_rim_light",
         "eos_glass_rim_width",

@@ -1634,6 +1634,8 @@
     <string name="liquid_glass_dispersion_summary">Subtle prismatic R/G/B separation on Liquid specular edges</string>
     <string name="liquid_glass_tint_title">Surface tint</string>
     <string name="liquid_glass_tint_summary">Balance backdrop translucency and legibility contrast</string>
+    <string name="liquid_glass_readability_title">Prioritise readability</string>
+    <string name="liquid_glass_readability_summary">Keep glass opaque enough for text to stay readable over any background. Turn off to let the tint slider make glass truly see-through</string>
     <string name="liquid_glass_interaction_category_title">Dynamic lighting</string>
     <string name="liquid_glass_tilt_enabled_title">Tilt-reactive light</string>
     <string name="liquid_glass_tilt_enabled_summary">Shift specular highlights gently as you tilt your phone</string>
