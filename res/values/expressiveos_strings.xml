@@ -401,6 +401,11 @@
     <!-- Status bar: dual SIM signal icons -->
     <string name="status_bar_stacked_mobile_icons_title">Combine dual SIM signal</string>
     <string name="status_bar_stacked_mobile_icons_summary">With two SIMs, show both signals in one stacked icon. Turn off for a separate icon per SIM</string>
+
+    <!-- Status bar height -->
+    <string name="status_bar_height_percent_title">Status bar height</string>
+    <string name="status_bar_height_percent_summary" formatted="false">Below 100% the bar gets thinner than the camera and apps move up beside it. Changes below 100% apply after a reboot</string>
+    <string name="status_bar_height_reboot_message">A reboot is needed to apply this status bar height. Reboot now?</string>
     <string name="status_bar_lyric_title">Status bar lyrics</string>
     <string name="status_bar_lyric_summary">Show lyrics in status bar</string>
 
