@@ -8,7 +8,6 @@
     <string name="themes_title">Temi</string>
     <string name="themes_summary">Motore Monet, caratteri, icone, animazioni</string>
     <string name="lock_screen_title">Schermata di blocco</string>
-    <string name="lock_screen_summary">Interfaccia, In riproduzione, impronta digitale</string>
     <string name="status_bar_title">Barra di stato</string>
     <string name="status_bar_summary">Gesti, icone, logo, riempimento</string>
     <string name="quick_settings_title">Impostazioni rapide</string>

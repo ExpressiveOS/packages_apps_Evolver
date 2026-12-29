@@ -94,6 +94,12 @@
             settings:interval="1"
             settings:units="%" />
 
+        <org.expressiveos.settings.preferences.SystemSettingSwitchPreference
+            android:key="eos_glass_readability"
+            android:title="@string/liquid_glass_readability_title"
+            android:summary="@string/liquid_glass_readability_summary"
+            android:defaultValue="true" />
+
     </PreferenceCategory>
 
     <PreferenceCategory

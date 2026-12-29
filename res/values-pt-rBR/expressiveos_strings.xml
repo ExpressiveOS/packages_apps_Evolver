@@ -8,7 +8,6 @@
     <string name="themes_title">Temas</string>
     <string name="themes_summary">Tema, fontes, ícones, animações</string>
     <string name="lock_screen_title">Tela de bloqueio</string>
-    <string name="lock_screen_summary">Interface, Now playing, Impressão digital</string>
     <string name="status_bar_title">Barra de status</string>
     <string name="status_bar_summary">Gestos, ícones, logotipo, preenchimento</string>
     <string name="quick_settings_title">Configurações rápidas</string>

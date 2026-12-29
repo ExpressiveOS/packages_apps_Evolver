@@ -8,7 +8,6 @@
     <string name="themes_title">Thèmes</string>
     <string name="themes_summary">Monet, polices, icônes</string>
     <string name="lock_screen_title">Écran de verrouillage</string>
-    <string name="lock_screen_summary">Interface, Divers</string>
     <string name="status_bar_title">Barre d\'état</string>
     <string name="status_bar_summary">Gestes, icônes, indicateurs de confidentialité</string>
     <string name="quick_settings_title">Panneau d\'accès rapide</string>

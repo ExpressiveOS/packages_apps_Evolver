@@ -8,7 +8,6 @@
     <string name="themes_title">Teman</string>
     <string name="themes_summary">Monet-motor, teckensnitt, ikoner, animeringar</string>
     <string name="lock_screen_title">Låsskärm</string>
-    <string name="lock_screen_summary">Gränssnitt, Nu spelas, fingeravtryck</string>
     <string name="status_bar_title">Statusfältet</string>
     <string name="status_bar_summary">Gester, ikoner, logotyp, marginaler</string>
     <string name="quick_settings_title">Snabbinställningar</string>

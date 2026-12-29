@@ -8,7 +8,6 @@
     <string name="themes_title">Tema</string>
     <string name="themes_summary">Mesin Monet, font, ikon, animasi</string>
     <string name="lock_screen_title">Layar Kunci</string>
-    <string name="lock_screen_summary">Antarmuka, Sedang Diputar, sidik jari</string>
     <string name="status_bar_title">Bilah status</string>
     <string name="status_bar_summary">Gestur, ikon, logo, lapisan</string>
     <string name="quick_settings_title">Setelan Cepat</string>

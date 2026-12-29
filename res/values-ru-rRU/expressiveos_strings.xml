@@ -8,7 +8,6 @@
     <string name="themes_title">Темы</string>
     <string name="themes_summary">Настройки Monet, шрифты, значки</string>
     <string name="lock_screen_title">Экран блокировки</string>
-    <string name="lock_screen_summary">Интерфейс, воспроизводится, Отпечаток пальца</string>
     <string name="status_bar_title">Строка состояния</string>
     <string name="status_bar_summary">Жесты, иконки, логотип, отступы</string>
     <string name="quick_settings_title">Быстрые настройки</string>
