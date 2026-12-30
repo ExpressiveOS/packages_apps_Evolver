@@ -785,6 +785,17 @@
         <item>11</item>
     </string-array>
 
+    <!-- Lockscreen album art style -->
+    <string-array name="ls_media_art_style_entries">
+        <item>@string/ls_media_art_style_fullscreen</item>
+        <item>@string/ls_media_art_style_floating</item>
+    </string-array>
+
+    <string-array name="ls_media_art_style_values" translatable="false">
+        <item>0</item>
+        <item>1</item>
+    </string-array>
+
     <!-- Lockscreen album art filter -->
     <string-array name="ls_media_art_filter_entries">
         <item>@string/ls_media_art_filter_none</item>
