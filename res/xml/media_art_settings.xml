@@ -18,6 +18,15 @@
         android:key="media_art_display_category"
         android:title="@string/charging_display_category_title">
 
+        <org.expressiveos.settings.preferences.SystemSettingListPreference
+            android:key="ls_media_art_style"
+            android:title="@string/ls_media_art_style_title"
+            android:summary="%s"
+            android:entries="@array/ls_media_art_style_entries"
+            android:entryValues="@array/ls_media_art_style_values"
+            android:defaultValue="0"
+            android:dependency="ls_media_art_enabled" />
+
         <!-- AOD Toggle -->
         <org.expressiveos.settings.preferences.SystemSettingSwitchPreference
             android:key="ls_media_art_aod_enabled"
